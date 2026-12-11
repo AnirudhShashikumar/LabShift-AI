@@ -6,30 +6,34 @@ from uuid import uuid4
 from .domain import Snapshot
 from .engine import solve
 from .forecast import forecast
-from .scenario import GROUP_ID, ROOM_ID, TARIFF_INR, sources
+from .scenario import ROOM_ID, TARIFF_INR, sources
 from .validator import validate
 
 
-def first_standby(snapshot: Snapshot, plan: dict | None) -> datetime | None:
-    changed_slots = [
-        index
+def standby_changes(snapshot: Snapshot, plan: dict | None, baseline: dict):
+    return [
+        (group_id, index)
         for group_id in snapshot.comparison_groups
         for index, mode in enumerate((plan or {}).get(group_id, ()))
-        if mode == "standby"
+        if mode == "standby" and baseline[group_id][index] != "standby"
     ]
+
+
+def first_standby(snapshot: Snapshot, plan: dict | None, baseline: dict) -> datetime | None:
+    changed_slots = standby_changes(snapshot, plan, baseline)
     if not changed_slots:
         return None
-    return snapshot.start + timedelta(minutes=min(changed_slots) * snapshot.step_minutes)
+    return snapshot.start + timedelta(minutes=min(index for _, index in changed_slots) * snapshot.step_minutes)
 
 
-def expiry(snapshot: Snapshot, start: datetime | None) -> datetime | None:
+def expiry(snapshot: Snapshot, start: datetime | None, affected_groups: set[str]) -> datetime | None:
     if start is None:
         return None
     relevant = [
         observation.observed_at + timedelta(minutes=snapshot.max_occupancy_age_minutes)
         for observation in snapshot.occupancy
         if observation.room_id in {
-            group.room_id for group in snapshot.groups if group.id in snapshot.comparison_groups
+            group.room_id for group in snapshot.groups if group.id in affected_groups
         }
     ]
     return min([start + timedelta(minutes=snapshot.step_minutes), *relevant])
@@ -45,12 +49,12 @@ def validate_approval(snapshot: Snapshot, payload: dict) -> str | None:
     check = validate(snapshot, plan, epoch=payload["epoch"])
     if not check["passed"]:
         return "Current evidence failed independent validation."
-    start = first_standby(snapshot, plan)
+    baseline = payload["optimization"]["baseline"]
+    start = first_standby(snapshot, plan, baseline)
     if start is None or snapshot.as_of != start:
         return "Advance the replay to the standby start and confirm vacancy."
-    relevant_rooms = {
-        group.room_id for group in snapshot.groups if group.id in snapshot.comparison_groups
-    }
+    affected_groups = {group_id for group_id, _ in standby_changes(snapshot, plan, baseline)}
+    relevant_rooms = {group.room_id for group in snapshot.groups if group.id in affected_groups}
     confirmed = {
         observation.room_id for observation in snapshot.occupancy
         if observation.state == "vacant" and observation.observed_at >= start
@@ -60,7 +64,7 @@ def validate_approval(snapshot: Snapshot, payload: dict) -> str | None:
     return None
 
 
-def reconcile_forecast(snapshot: Snapshot, forecast_result: dict, baseline: dict):
+def reconcile_forecast(snapshot: Snapshot, forecast_result: dict, baseline: dict, room_id: str = ROOM_ID):
     """Replace reference-fixture equipment load with the known current plan."""
     if not snapshot.meter_valid:
         return
@@ -72,6 +76,8 @@ def reconcile_forecast(snapshot: Snapshot, forecast_result: dict, baseline: dict
             continue
         known_wmin = 0
         for group in snapshot.groups:
+            if group.room_id != room_id:
+                continue
             states = baseline[group.id]
             current = states[index]
             previous = states[index - 1] if index else group.initial_state
@@ -99,24 +105,31 @@ def evaluate(snapshot: Snapshot) -> dict:
     validation = validate(snapshot, plan, epoch=snapshot.epoch) if plan is not None else {
         "passed": False, "checks": [], "reasons": ["No feasible, evidence-supported schedule to review."],
     }
-    prediction = forecast(
-        snapshot.as_of, room_id=ROOM_ID,
-        weather_available=snapshot.weather_valid, weather_vintages=snapshot.weather,
-    )
-    reconcile_forecast(snapshot, prediction, optimization["baseline"])
+    predictions = {}
+    for room_id in sorted({group.room_id for group in snapshot.groups}):
+        room_forecast = forecast(snapshot.as_of, room_id=room_id,
+                                 weather_available=snapshot.weather_valid, weather_vintages=snapshot.weather)
+        reconcile_forecast(snapshot, room_forecast, optimization["baseline"], room_id)
+        predictions[room_id] = room_forecast
+    prediction = predictions.get(ROOM_ID) or next(iter(predictions.values()))
     for candidate in optimization["candidates"]:
+        candidate_forecast = predictions[candidate["room_id"]]
         start_at = datetime.fromisoformat(candidate["start"])
         end_at = datetime.fromisoformat(candidate["end"])
         points = [
-            point["kwh"] for point in prediction["points"]
+            point["kwh"] for point in candidate_forecast["points"]
             if start_at <= datetime.fromisoformat(point["time"]) < end_at
         ]
         if len(points) * snapshot.step_minutes == (end_at - start_at).total_seconds() / 60:
             candidate["forecast_room_kwh"] = round(sum(points), 5)
-            candidate["forecast_origin"] = prediction["origin"]
+            candidate["forecast_origin"] = candidate_forecast["origin"]
             candidate["forecast_scope"] = "Forecasted room meter, not equipment-group savings."
     optimization["modeled_inr"] = round(optimization["savings_kwh"] * TARIFF_INR, 2)
-    start = first_standby(snapshot, plan)
+    changes = standby_changes(snapshot, plan, optimization["baseline"])
+    start = first_standby(snapshot, plan, optimization["baseline"])
+    replacement = next((booking for booking in snapshot.bookings
+                        if booking.id == "lab-a-1400" and booking.status == "scheduled"
+                        and booking.revision > 1), None)
     valid_candidate = bool(
         snapshot.meter_valid and validation["passed"] and optimization["savings_kwh"] > 0 and start
         and start >= snapshot.as_of
@@ -128,9 +141,10 @@ def evaluate(snapshot: Snapshot) -> dict:
         )
     elif not snapshot.meter_valid:
         reason = "Meter-to-equipment mapping is unavailable. The energy opportunity cannot be verified."
-    elif any(booking.id == "lab-a-1400" and booking.status == "scheduled" and booking.revision > 1
-             for booking in snapshot.bookings):
-        reason = "The replacement booking restores the 14:00 class. Preparation from 13:30 and required service are protected."
+    elif replacement:
+        preparation = replacement.start - timedelta(minutes=replacement.prep_minutes)
+        reason = (f"The revised booking requires class service at {replacement.start:%H:%M}. "
+                  f"Preparation from {preparation:%H:%M} is protected.")
     elif any(observation.state == "occupied" for observation in snapshot.occupancy):
         reason = "Observed occupancy protects the affected room and equipment."
     elif not snapshot.occupancy or any(
@@ -150,17 +164,15 @@ def evaluate(snapshot: Snapshot) -> dict:
                             savings_kwh=0.0, reduction_percent=0.0, modeled_inr=0.0)
     end = None
     if valid_candidate:
-        indices = [
-            index for index, mode in enumerate(plan.get(GROUP_ID, ()))
-            if mode == "standby"
-        ]
+        indices = [index for _, index in changes]
         end = snapshot.start + timedelta(minutes=(max(indices) + 1) * snapshot.step_minutes) if indices else None
-    expires_at = expiry(snapshot, start) if valid_candidate else None
+    expires_at = expiry(snapshot, start, {group_id for group_id, _ in changes}) if valid_candidate else None
     payload = {
         **snapshot.model_dump(mode="json"),
-        "scenario": "Teaching Lab A",
+        "scenario": "Teaching Labs A and B" if snapshot.variant == "multi-room" else "Teaching Lab A",
         "sources": sources(snapshot),
         "forecast": prediction,
+        "forecast_by_room": predictions,
         "optimization": optimization,
         "validation": validation,
         "recommendation": {
@@ -180,7 +192,7 @@ def evaluate(snapshot: Snapshot) -> dict:
 
 def verification(payload: dict) -> dict:
     """Simulate reading back chosen equipment modes with the declared power ratings."""
-    snapshot = Snapshot.model_validate({key: payload[key] for key in Snapshot.model_fields})
+    snapshot = Snapshot.model_validate({key: payload[key] for key in Snapshot.model_fields if key in payload})
     groups = {group.id: group for group in snapshot.groups}
     plan = payload["optimization"]["plan"]
     observed = 0

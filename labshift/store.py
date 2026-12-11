@@ -6,6 +6,7 @@ the writer transaction and publishes against the exact snapshot epoch.
 """
 
 from contextlib import closing
+from copy import deepcopy
 from dataclasses import dataclass
 import hashlib
 import json
@@ -13,7 +14,11 @@ from pathlib import Path
 import sqlite3
 from uuid import uuid4
 
+from pydantic import ValidationError
+
+from . import campus as campus_service
 from .domain import Snapshot
+from .operations import OperationsError
 from .scenario import EVENT_TITLES, Event, apply_event, fixture, sources
 from .workflow import evaluate, validate_approval, verification
 
@@ -66,29 +71,42 @@ class Store:
         return json.loads(row["payload"])
 
     @staticmethod
-    def _append(db, run_id, payload, stage, title, detail):
+    def _append(db, run_id, payload, stage, title, detail, *, kind=None, entity=None, source=None):
         entry = {"time": payload["as_of"], "epoch": payload["epoch"],
-                 "stage": stage, "title": title, "detail": detail}
+                 "stage": stage, "title": title, "detail": detail,
+                 "event_type": kind or stage.lower(), "entity": entity or run_id,
+                 "source": source or "LabShift replay"}
         db.execute("INSERT INTO audit (run,entry) VALUES (?,?)", (run_id, json.dumps(entry)))
 
     @staticmethod
     def _snapshot(payload):
-        return Snapshot.model_validate({name: payload[name] for name in Snapshot.model_fields})
+        return Snapshot.model_validate({name: payload[name] for name in Snapshot.model_fields if name in payload})
 
     @staticmethod
     def _projection(db, run_id, payload):
-        events = db.execute("SELECT entry FROM audit WHERE run=? ORDER BY id", (run_id,))
+        events = [{"id": row["id"], **json.loads(row["entry"])} for row in db.execute(
+            "SELECT id,entry FROM audit WHERE run=? ORDER BY id", (run_id,)
+        )]
         records = db.execute("SELECT archive FROM recommendations WHERE run=? ORDER BY rowid", (run_id,))
         history = [json.loads(row["archive"])["recommendation"] for row in records]
-        return {**payload, "id": run_id, "audit": [json.loads(row["entry"]) for row in events],
+        campus = payload.get("campus") or campus_service.initial_campus()
+        return {**payload, "id": run_id, "audit": events,
+                "campus": campus_service.project_campus(Store._snapshot(payload), campus),
+                "change_id": events[-1]["id"] if events else 0,
                 "recommendation_history": history}
 
     @staticmethod
     def _archive(db, run_id, payload):
         recommendation = {**payload["recommendation"], "epoch": payload["epoch"]}
-        record = {"recommendation": recommendation,
-                  "optimization": payload["optimization"], "validation": payload["validation"],
-                  "input_snapshot": {name: payload[name] for name in Snapshot.model_fields}}
+        prior = db.execute("SELECT archive FROM recommendations WHERE id=? AND run=?",
+                           (recommendation["id"], run_id)).fetchone()
+        record = json.loads(prior["archive"]) if prior else {
+            "optimization": payload["optimization"], "validation": payload["validation"],
+            "input_snapshot": Store._snapshot(payload).model_dump(mode="json"),
+        }
+        record["recommendation"] = recommendation
+        if "outcome" in payload:
+            record["outcome"] = payload["outcome"]
         db.execute(
             "INSERT INTO recommendations VALUES (?,?,?) "
             "ON CONFLICT(id) DO UPDATE SET archive=excluded.archive",
@@ -118,9 +136,10 @@ class Store:
             records = db.execute("SELECT archive FROM recommendations WHERE run=? ORDER BY rowid", (run_id,))
             return [json.loads(row["archive"]) for row in records]
 
-    def create(self, active_w=2400):
-        snapshot = fixture(active_w)
+    def create(self, active_w=2400, scenario="standard"):
+        snapshot = fixture(active_w, scenario)
         payload = evaluate(snapshot)
+        payload["campus"] = campus_service.initial_campus()
         run_id = uuid4().hex
         with closing(self.connection()) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -221,6 +240,8 @@ class Store:
                 shifted_scope = (
                     snapshot.start != prior.start or snapshot.end != prior.end
                     or snapshot.comparison_groups != prior.comparison_groups
+                    or snapshot.variant != prior.variant
+                    or snapshot.max_startups_per_slot != prior.max_startups_per_slot
                     or {g.id: g.room_id for g in snapshot.groups} != {g.id: g.room_id for g in prior.groups}
                 )
                 if shifted_scope or snapshot.as_of < prior.as_of or regressed:
@@ -239,7 +260,52 @@ class Store:
         self._return_receipt(receipt)
         return self.publish(run_id, update) if update is not None else self.get(run_id)
 
-    def _pending(self, db, run_id, previous, snapshot, title):
+    def operations(self, run_id, action, data, key, expected_epoch, *, clip=None):
+        digest = self._digest({"action": action, "data": data, "expected_epoch": expected_epoch})
+        update = None
+        with closing(self.connection()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            current = self._read(db, run_id)
+            receipt = self._preflight(db, run_id, key, digest, expected_epoch, current)
+            if receipt is None:
+                campus = deepcopy(current.get("campus") or campus_service.initial_campus())
+                try:
+                    snapshot = self._snapshot(current)
+                    if clip is not None:
+                        change = campus_service.clip_observation(snapshot, campus, data["room_id"], clip)
+                    else:
+                        change = campus_service.command(
+                            snapshot, campus, action, data,
+                            approved=current["recommendation"]["status"] == "approved",
+                        )
+                except (OperationsError, ValidationError) as error:
+                    reason = error.errors()[0]["msg"] if isinstance(error, ValidationError) else str(error)
+                    receipt = {"status": 422, "reason": reason}
+                else:
+                    info = {"kind": action, "entity": str(change.entity), "source": change.source}
+                    if change.verification:
+                        updated = change.snapshot.model_copy(update={"epoch": current["epoch"]})
+                        current.update(updated.model_dump(mode="json"))
+                        current["sources"] = sources(updated)
+                        current["outcome"] = campus_service.meter_verification(
+                            updated, current["optimization"]["baseline_kwh"],
+                        )
+                        self._archive(db, run_id, current)
+                    if change.snapshot is not None and not change.verification:
+                        update = change.snapshot
+                        self._pending(db, run_id, current, update, change.title, campus=campus,
+                                      detail=change.detail, info=info)
+                    else:
+                        current["campus"] = campus
+                        self._save(db, run_id, current, expected_epoch)
+                        self._append(db, run_id, current, "Verify" if change.verification else "Operate",
+                                     change.title, change.detail, **info)
+                    receipt = {"status": 200}
+                self._save_receipt(db, run_id, key, digest, receipt)
+        self._return_receipt(receipt)
+        return self.publish(run_id, update) if update is not None else self.get(run_id)
+
+    def _pending(self, db, run_id, previous, snapshot, title, *, campus=None, detail=None, info=None):
         old = previous["recommendation"]
         if old["status"] in {"review", "approved"}:
             invalidated = {**old, "status": "invalidated", "can_approve": False}
@@ -247,9 +313,12 @@ class Store:
         interim = {**previous, **snapshot.model_dump(mode="json"), "sources": sources(snapshot),
                    "recommendation": {"id": uuid4().hex, "status": "pending", "can_approve": False,
                                       "reason": "Inputs changed. Rechecking energy and service constraints."}}
+        if campus is not None:
+            interim["campus"] = campus
         interim.pop("outcome", None)
         self._save(db, run_id, interim, previous["epoch"])
-        self._append(db, run_id, interim, "Observe", title, f"Input snapshot {snapshot.epoch} committed.")
+        self._append(db, run_id, interim, "Observe", title,
+                     f"{detail + ' ' if detail else ''}Input snapshot {snapshot.epoch} committed.", **(info or {}))
         if old["status"] in {"review", "approved"}:
             self._append(db, run_id, interim, "Invalidate", f"Advisory {old['id'][:8]} invalidated",
                          "Prior version preserved in history. Approval requires the current validated advisory.")
@@ -261,6 +330,7 @@ class Store:
             current = self._read(db, run_id)
             if current["epoch"] != snapshot.epoch or current["recommendation"]["status"] != "pending":
                 return self._projection(db, run_id, current)
+            payload["campus"] = current.get("campus") or campus_service.initial_campus()
             self._save(db, run_id, payload, snapshot.epoch)
             self._archive(db, run_id, payload)
             self._log_evaluation(db, run_id, payload)
@@ -285,6 +355,7 @@ class Store:
         payload["as_of"] = max(snapshot.as_of, snapshot.end).isoformat()
         payload["outcome"]["observed_at"] = payload["as_of"]
         self._save(db, run_id, payload, payload["epoch"])
+        self._archive(db, run_id, payload)
         self._append(db, run_id, payload, "Verify", "Simulated meter readback",
                      f"{payload['outcome']['observed_kwh']:.2f} kWh observed in this simulated branch.")
         return {"status": 200}

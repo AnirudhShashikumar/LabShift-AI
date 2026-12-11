@@ -63,6 +63,7 @@ def validate(snapshot: Snapshot, plan: dict | None, *, epoch: int | None = None)
     ]
     freshness = timedelta(minutes=snapshot.max_occupancy_age_minutes)
     violations = {code: [] for code in ("SCOPE", "BOOKING_SERVICE", "OCCUPANCY", "WORKLOAD", "TIMING", "METER")}
+    startups = [0] * count
 
     for group_id, modes in plan.items():
         group = groups[group_id]
@@ -80,6 +81,26 @@ def validate(snapshot: Snapshot, plan: dict | None, *, epoch: int | None = None)
         remaining_standby = max(0, group.min_standby - group.initial_slots)
         if group.initial_state == "standby" and remaining_standby + group.min_active > count:
             remaining_standby = count
+        if group.initial_state != "standby":
+            remaining_standby = 0
+        if group.current_policy_state == "standby":
+            limit = count
+            for slot in range(count):
+                begins = snapshot.start + slot * step
+                finishes = begins + step
+                booking_due = any(
+                    booking.room_id == group.room_id
+                    and booking.start - timedelta(minutes=booking.prep_minutes) < finishes
+                    and begins < booking.end for booking in protected_bookings
+                )
+                work_due = any(
+                    work.group_id == group.id and work.start < finishes and begins < work.end
+                    for work in snapshot.workloads
+                )
+                if booking_due or work_due:
+                    limit = slot
+                    break
+            remaining_standby = max(remaining_standby, limit)
 
         for index, mode in enumerate(modes):
             start = snapshot.start + index * step
@@ -87,7 +108,7 @@ def validate(snapshot: Snapshot, plan: dict | None, *, epoch: int | None = None)
             subject = f"{group_id} {start.isoformat()}"
             reference = (
                 group.initial_state if not group.controllable
-                else "standby" if group.initial_state == "standby" and index < remaining_standby
+                else "standby" if index < remaining_standby
                 else "active"
             )
             if (not scoped or start < snapshot.as_of) and mode != reference:
@@ -110,6 +131,8 @@ def validate(snapshot: Snapshot, plan: dict | None, *, epoch: int | None = None)
             if mode == previous_mode:
                 mode_slots += 1
             else:
+                if mode == "active":
+                    startups[index] += 1
                 prior_minimum = group.min_active if previous_mode == "active" else group.min_standby
                 new_minimum = group.min_active if mode == "active" else group.min_standby
                 if mode_slots < prior_minimum or count - index < new_minimum:
@@ -131,4 +154,9 @@ def validate(snapshot: Snapshot, plan: dict | None, *, epoch: int | None = None)
         if len(violations[code]) > 4:
             samples.append(f"{len(violations[code]) - 4} additional affected slots.")
         record(code, success, samples)
+    if snapshot.max_startups_per_slot is not None:
+        record("SHARED_CIRCUIT", "Simultaneous equipment startups stay within the shared circuit limit.", [
+            f"Slot {index + 1}: {total} startups exceed the configured limit."
+            for index, total in enumerate(startups) if total > snapshot.max_startups_per_slot
+        ])
     return result()

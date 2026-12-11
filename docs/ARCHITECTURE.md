@@ -1,5 +1,22 @@
 # LabShift Energy architecture and interface specification
 
+## Mission 05 implementation
+
+FastAPI serves the nine-view console and the JSON API from the same origin. The modular monolith runs locally with SQLite WAL and pinned Python 3.12 dependencies. The design below this section records the original proposal.
+
+| Layer | Runtime contract |
+| --- | --- |
+| Campus intake | Versioned booking commands, guarded resource workflows, aggregate observations, equipment state and interval meter reports enter through the FastAPI run API. The backend applies the commands. Replay buttons use the same pipeline. |
+| Authoritative state | SQLite stores the run snapshot, campus state, event records, command receipts, advisory history and verification linkage. A write transaction checks revisions and commits changes. Booking and occupancy feed the timetable, twin and solver from the same run. |
+| Change scope | A relevant change advances the energy epoch and queues recomputation. Context-only updates advance `change_id` so the console can refresh without invalidating a plan. A solver result can publish only for the active epoch. Context writes that occur during a solve survive publication. |
+| Intelligence | Room forecast produces 96 quarter-hour predictions. Issue-time source checks select the forecast or seasonal fallback. Candidate rules feed constrained CP-SAT. The independent validator checks both the service requirements and shared startup circuit. |
+| Advisory | Review requires the current recommendation ID and epoch and fresh start-of-window vacancy. New bookings, positive presence, stale data or protected equipment can invalidate the advisory or produce Hold. Decisions and invalidations stay in history. |
+| Meter evidence | An approved snapshot fixes the comparison baseline. Simulated meter evidence requires matching scope and completed interval coverage before computing a readback difference. An approval and a readback are separate events. |
+| Hardware boundary | Synthetic and replay modes are labeled. Optional OpenCV reads a preselected authorized local clip and emits aggregate counts. The application stores no frames, offers no live camera route and issues no hardware commands. |
+| Runtime | Default loopback, persistent local DB, liveness and storage readiness endpoints. Controlled hosting adds exact Host checks, same-origin writes and a shared operator key. It requires an HTTPS access boundary and durable storage. |
+
+[Architecture entry points](../labshift/app.py) · [Operations](../labshift/operations.py) · [Store](../labshift/store.py) · [Deployment](../README.md#runtime-and-controlled-hosting)
+
 Proposed local-first modular monolith. The app is a read-only decision layer plus a workflow audit log. The operator may export an approved advisory for manual handling in authorized facility processes. The architecture has no device command path.
 
 ## Context and component flow

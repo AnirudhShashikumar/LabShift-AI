@@ -1,5 +1,22 @@
 # LabShift Energy build tracker
 
+## Mission 05 release · 12 December 2026 IST
+
+**Status** · Integrated local release. Organizer-approved reuse scope confirmed by BlackSwan. Hosted Linux verification and external delivery remain open.
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| M0–M1 · Baselines and source audit | LabShift baseline at `6ba9eda`, 32 passing tests. MARTIAN at `e31431d`, 33 passing with four PostgreSQL checks skipped. Original checkout was preserved with its existing workspace edits. | [Parity matrix](MARTIAN_FEATURE_PARITY.md) |
+| M2–M3 · Functional integrations | Campus resources, versioned timetable, monitoring, equipment and meter evidence write through one run. Lab approvals may change the energy epoch. Parking, sports and library stay contextual. | [Campus regressions](tests/test_campus.py), [resource regressions](tests/test_operations.py), [monitoring regressions](tests/test_monitoring.py) |
+| M4 · Console | Nine routes, scoped Digital Twin, real review and scenario actions. Revision rejection and Hold visible from the common decision history. | Loopback browser and backend verification in [report](MISSION_05_COMPLETION_REPORT.md). |
+| M5 · Forecast, solver and benchmark | Preserved external forecast benchmark and added multi-room constraint and dynamic workflow timings. | [Forecast](evidence/forecast_benchmark.json), [policy](evidence/policy_benchmark.json), [operations](evidence/operational_benchmark.json) |
+| M6–M7 · Verification and runtime | Local restart and controlled-host access policy tested. Deterministic run reset and health endpoints. Linux image execution and authorized-host smoke test pending. | [Runtime and deployment](README.md#runtime-and-controlled-hosting), [completion report](MISSION_05_COMPLETION_REPORT.md) |
+| Team delivery | Exact IST submission time, authorized destination and receipt are still open. | [Round readiness](planning/ROUND_READINESS.md) |
+
+## Mission 03 baseline · historical record
+
+This record describes the 11 December baseline. Use the Mission 05 table for current clearance, scope and verification.
+
 **11 December 2026, IST**  
 **Status** — LabShift local build implemented and verified. External release and competition reuse clearance open.  
 **Delivery** — Team says 12 December. Exact submission hour and Meet slot open.  

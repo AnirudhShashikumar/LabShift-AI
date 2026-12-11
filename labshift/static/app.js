@@ -5,12 +5,18 @@
   const $ = (selector) => document.querySelector(selector);
   const view = $("#view");
   const reset = $("#reset");
+  const refresh = $("#refresh");
   const notice = $("#error");
   const names = {
-    command: "Command center",
-    energy: "Energy intelligence",
-    scenario: "Scenario lab",
-    evidence: "Evidence & audit",
+    command: "Command Center",
+    campus: "Campus Operations",
+    monitoring: "Live Monitoring",
+    twin: "Digital Twin",
+    energy: "Energy Intelligence",
+    optimization: "Optimization Studio",
+    decisions: "Decision Center",
+    scenario: "Scenario Lab",
+    evidence: "Impact & Evidence",
   };
   const statuses = {
     review: "Review advisory",
@@ -41,6 +47,19 @@
   let evidenceFailure = false;
   let evidenceLoading = false;
   let busy = true;
+  let opsTab = "timetable";
+  let activeRoomId = "";
+  let activeBookingId = "";
+  let activeGroupId = "";
+  let forecastRoomId = "";
+  let vision = null;
+  let visionLoading = false;
+  let operatorRequired = false;
+  let operatorKey = "";
+  let dirtyForm = false;
+  let generation = 0;
+  let polling = false;
+  const campusUI = window.createLabShiftCampus({h, fmt, time, span, list, val, words, badge, header, intro});
 
   function h(value) {
     return String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]);
@@ -100,6 +119,16 @@
     notice.hidden = !message;
   }
 
+  function setFeedback(message = "") {
+    const target = $("#feedback");
+    target.textContent = message;
+    target.hidden = !message;
+  }
+
+  function needsOperator() {
+    return operatorRequired && !operatorKey;
+  }
+
   function announce(message) {
     $("#announcement").textContent = message;
   }
@@ -115,6 +144,7 @@
     if (body !== undefined) {
       options.method = "POST";
       options.headers["Content-Type"] = "application/json";
+      if (operatorKey) options.headers["X-Operator-Key"] = operatorKey;
       options.body = JSON.stringify(body);
     }
     const response = await fetch(path, options);
@@ -140,7 +170,9 @@
   }
 
   function forecastProjection() {
-    return run?.recommendation?.status === "pending" ? {} : (run?.forecast || {});
+    return run?.recommendation?.status === "pending" ? {} : (
+      (section === "energy" && run?.forecast_by_room?.[forecastRoomId]) || run?.forecast || {}
+    );
   }
 
   function groupInScope() {
@@ -195,9 +227,8 @@
     });
   }
 
-  function timeline() {
+  function timeline(group = groupInScope()) {
     const result = projection();
-    const group = groupInScope();
     const initial = new Date(run.start).valueOf();
     const final = new Date(run.end).valueOf();
     const step = (val(run.step_minutes) || 15) * 60000;
@@ -235,7 +266,7 @@
         <div class="timeline-grid" role="table" aria-label="Schedule comparison" style="--slots:${slots};--min-width:${94 + 54 * slots}px">${grid.join("")}</div>
       </div>
       <ul class="legend" aria-label="Schedule legend"><li><i></i>Active</li><li><i class="key-standby"></i>Standby</li><li><i class="key-protected"></i>Class or preparation</li></ul>
-      <p class="fine-print">${group.controllable ? "Modeled comparison covers this eligible equipment group." : "This equipment group is protected."}${elapsed == null ? "" : ` Solve time ${fmt(elapsed, 1)} ms.`}</p>
+      <p class="fine-print">${group.controllable ? "This timeline shows one equipment group in the modeled comparison." : "This equipment group is protected."}${elapsed == null ? "" : ` Solve time ${fmt(elapsed, 1)} ms.`}</p>
     </section>`;
   }
 
@@ -246,13 +277,14 @@
     const evidence = recommendation.reason || (status === "pending" ? "The current revision is being checked." : "Reason unavailable.");
     const review = status === "review" && recommendation.id;
     const eligible = recommendation.can_approve === true;
+    const unableToWrite = busy || needsOperator();
     const explanatory = review && !eligible ? "Confirm vacancy at the start of the proposed standby window to enable approval." : "Approvals are recorded as advice. Equipment stays under facility control.";
     return `<section class="panel status-panel ${status}" id="operator-decision" tabindex="-1">
       ${header("Operator decision", "Safety and approval state", badge(label, status))}
       <p class="decision-reason">${h(evidence)}</p>
       <dl class="decision-meta"><div><dt>Advisory window</dt><dd>${h(span(recommendation.start, recommendation.end))}</dd></div>
       <div><dt>Expires</dt><dd>${recommendation.expires_at ? `${h(time(recommendation.expires_at))} IST` : "—"}</dd></div></dl>
-      ${review ? `<div class="button-row"><button type="button" class="button button-primary" data-decision="approve"${!eligible || busy ? " disabled" : ""}>Approve</button><button type="button" class="button" data-decision="decline"${busy ? " disabled" : ""}>Decline</button></div>` : ""}
+      ${review ? `<div class="button-row"><button type="button" class="button button-primary" data-decision="approve"${!eligible || unableToWrite ? " disabled" : ""}>Approve</button><button type="button" class="button" data-decision="decline"${unableToWrite ? " disabled" : ""}>Decline</button></div>` : ""}
       <p class="fine-print">${h(explanatory)}</p>
     </section>`;
   }
@@ -263,7 +295,7 @@
     const core = ["cancel", "rebook", "confirm_vacancy"];
     if (status === "approved") core.push("observe_outcome");
     const rows = events.filter(([type]) => wide || core.includes(type)).map(([type, label, description]) => {
-      const disabled = busy || status === "pending" || (allowed ? !allowed.includes(type) : type === "observe_outcome" && status !== "approved");
+      const disabled = busy || needsOperator() || status === "pending" || (allowed ? !allowed.includes(type) : type === "observe_outcome" && status !== "approved");
       return `<button type="button" class="event-button${type === "cancel" ? " primary-event" : ""}" data-event="${h(type)}"${disabled ? " disabled" : ""}><span>${h(label)}${wide ? `<small>${h(description)}</small>` : ""}</span>${arrow}</button>`;
     }).join("");
     return `<section class="panel">${header("Replay controls", wide ? "Apply one event to the current simulated run." : "Change the selected lab’s operating conditions.")}<div class="controls${wide ? " event-controls-wide" : ""}">${rows}</div>${wide ? "" : '<div class="button-row"><a class="button button-wide" href="#scenario">All scenario controls</a></div>'}</section>`;
@@ -271,10 +303,12 @@
 
   function ratingControl() {
     const rating = groupInScope()?.active_w;
-    return `<section class="panel">${header("Equipment rating test", "Start a separate run to see how a changed active rating affects the comparison.")}
+    const disabled = busy || needsOperator() ? " disabled" : "";
+    return `<section class="panel">${header("Start a scenario", "A new run keeps the previous scenario history available in the database.")}
      <form data-new-rating class="rating-form">
-       <label><span>Assumed active draw (W)</span><input name="active_w" type="number" min="400" max="20000" step="1" required value="${val(rating) ?? 2400}"${busy ? " disabled" : ""}></label>
-       <button class="button" type="submit"${busy ? " disabled" : ""}>Start new run</button>
+       <label><span>Scenario scope</span><select name="scenario"${disabled}><option value="standard">Teaching Lab A</option><option value="multi-room">Multi-room campus</option></select></label>
+       <label><span>Assumed active draw (W)</span><input name="active_w" type="number" min="400" max="20000" step="1" required value="${val(rating) ?? 2400}"${disabled}></label>
+       <button class="button" type="submit"${disabled}>Start new run</button>
      </form>
     </section>`;
   }
@@ -287,15 +321,17 @@
     ));
     const roomGroups = groups.map((group) => {
       const occupation = list(run.occupancy).find((entry) => entry.room_id === group.room_id);
-      const rawStages = result.plan?.[group.id] || result.baseline?.[group.id];
-      const selected = rawStages?.[Math.min(timeSlot, rawStages.length - 1)] || group.initial_state;
+      const proposed = result.plan?.[group.id];
+      const proposedState = proposed?.[Math.min(timeSlot, proposed.length - 1)];
       const title = group.label || group.id;
       const displayRoom = group.room_id === "lab-a" ? "Teaching Lab A" : group.room_id;
       return `<article class="equipment-card">
         ${badge(group.controllable ? "Eligible equipment" : "Protected equipment", group.controllable ? "pass" : "hold")}
         <h3>${h(title)}</h3><p>${h(displayRoom)} · ${h(words(occupation?.state) || "Occupancy unknown")}</p>
-        <dl class="equipment-meta"><div><dt>Modeled state</dt><dd>${h(words(selected) || "—")}</dd></div>
-        <div><dt>Rated load</dt><dd>${fmt(selected === "standby" ? group.standby_w : group.active_w, 0)} W</dd></div></dl>
+        <dl class="equipment-meta"><div><dt>Observed state</dt><dd>${h(words(group.initial_state) || "—")}</dd></div>
+        <div><dt>Proposed state</dt><dd>${h(words(proposedState) || "—")}</dd></div>
+        <div><dt>Rated observed load</dt><dd>${fmt(group.initial_state === "standby" ? group.standby_w : group.active_w, 0)} W</dd></div>
+        <div><dt>Execution</dt><dd>${run.outcome ? "Replay recorded" : "Advisory only"}</dd></div></dl>
       </article>`;
     }).join("");
     return `<section class="panel">${header("Room and equipment", "State projected from the current simulation.")}<div class="equipment-grid">${roomGroups || '<p class="description">No equipment data is available.</p>'}</div></section>`;
@@ -469,7 +505,10 @@
 
   function energy() {
     const prediction = forecastProjection();
-    return `${intro("Energy intelligence", "Trace interval estimates from the simulated campus model. Public meter benchmarks are reported separately.")}
+    const options = Object.keys(run.forecast_by_room || {}).map((id) => `<option value="${h(id)}"${id === forecastRoomId ? " selected" : ""}>${h(campusUI.roomName(run, id))}</option>`).join("");
+    const filter = options ? `<label class="scope-selector"><span>Meter scope</span><select data-forecast-room><option value=""${!forecastRoomId ? " selected" : ""}>Current forecast view</option>${options}</select></label>` : "";
+    return `${intro("Energy Intelligence", "Trace interval estimates from the simulated campus model. Public meter benchmarks are reported separately.")}
+      ${filter}
       ${prediction.fallback_reason ? `<p class="panel-note">${h(prediction.fallback_reason)}</p>` : ""}
       ${chart(plot(prediction.points, {
         title: "Current-plan forecast",
@@ -488,8 +527,8 @@
     const accounting = evidence?.accounting;
     const estimated = projection().estimated_inr ?? projection().savings_inr ?? projection().modeled_inr;
     const label = result?.label || "Simulated meter verification";
-    const note = result ? "Meter readings in this replay use simulated equipment power and runtime." : "No simulated outcome has been recorded for this run.";
-    const measured = result ? `<dl class="decision-meta"><div><dt>Observed in simulation</dt><dd>${fmt(result.observed_kwh, 3)} kWh</dd></div><div><dt>Difference versus baseline</dt><dd>${fmt(result.difference_kwh, 3)} kWh</dd></div></dl>` : "";
+    const note = result ? (result.coverage ? `Interval source: ${result.origin}. Coverage ${result.coverage.received}/${result.coverage.expected}. ${result.status === "complete" ? "The comparison window is complete." : "The difference requires full interval coverage."}` : "Meter readings in this replay use simulated equipment power and runtime.") : "No simulated outcome has been recorded for this run.";
+    const measured = result ? `<dl class="decision-meta"><div><dt>Recorded energy</dt><dd>${fmt(result.observed_kwh, 3)} kWh</dd></div><div><dt>Difference versus baseline</dt><dd>${val(result.difference_kwh) == null ? "Awaiting full coverage" : `${fmt(result.difference_kwh, 3)} kWh`}</dd></div></dl>` : "";
     const amount = val(estimated);
     const monetary = amount == null && val(accounting?.tariff_inr_per_kwh) != null && val(projection().savings_kwh) != null
       ? Number(accounting.tariff_inr_per_kwh) * Number(projection().savings_kwh) : amount;
@@ -524,19 +563,53 @@
       </div>`;
   }
 
+  function runtimeEvidence() {
+    const benchmark = evidence?.operational_benchmark;
+    if (!benchmark || benchmark.status !== "executed") return "";
+    const rows = list(benchmark.rows).map((row) => `<tr><td class="wrap">${h(row.case)}</td><td>${fmt(row.samples, 0)}</td><td>${fmt(row.median_ms, 2)}</td><td>${fmt(row.p95_ms, 2)}</td><td>${h(row.result)}</td></tr>`).join("");
+    return rows ? `<section class="panel">${header("Operational response times", benchmark.source || "Local workflow benchmark.")}
+      <div class="table-scroll constrained"><table><thead><tr><th>Workflow</th><th>Samples</th><th>Median (ms)</th><th>p95 (ms)</th><th>Check</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="fine-print">${h(benchmark.scope)}${benchmark.platform ? ` Platform: ${h(benchmark.platform)}.` : ""}</p></section>` : "";
+  }
+
   function scenario() {
-    return `${intro("Scenario lab", "Replay changes to Teaching Lab A’s timetable, occupancy and protected work. Reset creates a separate run.")}
+    return `${intro("Scenario Lab", "Replay booking changes, occupancy shifts, and data faults. Start a new run to compare a larger room scope.")}
       <div class="layout"><div class="stack">${actions(true)}${timeline()}${equipment()}</div><div class="stack">${decision()}${ratingControl()}${audit(4)}</div></div>`;
   }
 
+  function context() {
+    return {run, busy: busy || needsOperator(), tab: opsTab, roomId: activeRoomId, bookingId: activeBookingId,
+      audit, sources, equipment, optimization: projection(), vision};
+  }
+
   function command() {
-    return `${hero()}${metrics()}
-      <div class="layout"><div class="stack">${timeline()}${equipment()}${candidates()}</div><div class="stack">${decision()}${actions()}${audit(3)}</div></div>`;
+    const forecast = forecastProjection();
+    return `${hero()}${campusUI.campusSnapshot(run)}${metrics()}
+      <div class="layout"><div class="stack">${timeline()}${candidates()}
+      ${chart(plot(forecast.points, {title:"Next 24 hours", subtitle:`${forecast.model || "Forecast engine"} · kWh per interval`}))}${equipment()}</div>
+      <div class="stack">${decision()}${actions()}${audit(3)}${sources()}</div></div>`;
+  }
+
+  function optimizationStudio() {
+    const groups = list(run.groups);
+    const group = groups.find((item) => item.id === activeGroupId) || groupInScope();
+    const options = groups.map((item) => `<option value="${h(item.id)}"${item.id === group?.id ? " selected" : ""}>${h(item.label || item.id)}</option>`).join("");
+    const selector = options ? `<label class="scope-selector"><span>Timeline equipment group</span><select data-plan-group>${options}</select></label>` : "";
+    return `${intro("Optimization Studio", "Compare the current and proposed schedules under booking, readiness, occupancy, and equipment constraints.")}
+      ${metrics()}<div class="layout"><div class="stack"><section class="panel">${header("Optimization scope", span(run.start, run.end) + " IST", badge(projection().status || "Rechecking"))}${selector}
+      ${run.max_startups_per_slot != null ? `<p class="fine-print">Shared circuit limit: ${fmt(run.max_startups_per_slot, 0)} equipment startups per slot.</p>` : ""}</section>
+      ${timeline(group)}${candidates()}</div><div class="stack">${checks()}${decision()}</div></div>`;
+  }
+
+  function decisionCenter() {
+    return `${intro("Decision Center", "Review the current energy advisory, its evidence, and pending campus approvals.")}
+      <div class="layout"><div class="stack">${decision()}${timeline()}${advisoryHistory()}</div>
+      <div class="stack">${campusUI.approvalOverview(context())}${checks()}${audit(5)}</div></div>`;
   }
 
   function evidenceView() {
-    return `${intro("Evidence & audit", "Review provenance, constraint checks and the full decision trail.")}
-      ${bench()}<div class="layout"><div class="stack">${audit()}${advisoryHistory()}${outcome()}</div><div class="stack">${checks()}${sources()}</div></div>`;
+    return `${intro("Impact & Evidence", "Review forecast accuracy, modeled energy impact, and the decision audit trail.")}
+      ${bench()}${runtimeEvidence()}<div class="layout"><div class="stack">${audit()}${advisoryHistory()}${outcome()}</div><div class="stack">${checks()}${sources()}</div></div>`;
   }
 
   function render({focusTitle = false} = {}) {
@@ -550,15 +623,21 @@
     }
     $("#breadcrumb").textContent = names[section];
     view.setAttribute("aria-busy", busy ? "true" : "false");
-    reset.disabled = busy;
+    reset.disabled = busy || needsOperator();
+    refresh.disabled = busy;
+    $("#operator-access").hidden = !operatorRequired;
     if (!run) {
-      view.innerHTML = `<section class="panel panel-loading"><h1 id="page-title" tabindex="-1">${busy ? "Loading LabShift" : "Open a campus replay"}</h1><p>${busy ? "Reading the latest simulated lab decision." : "Start the backend and refresh to load the workspace."}</p>${busy ? "" : '<button type="button" class="button retry" data-refresh>Refresh workspace</button>'}</section>`;
+      view.innerHTML = `<section class="panel panel-loading"><h1 id="page-title" tabindex="-1">${busy ? "Loading LabShift" : "Open a campus replay"}</h1><p>${busy ? "Reading the latest simulated lab decision." : needsOperator() ? "Enter the operator key to create the first run." : "Start the backend and refresh to load the workspace."}</p>${busy ? "" : '<button type="button" class="button retry" data-refresh>Refresh workspace</button>'}</section>`;
       return;
     }
-    const pending = run.recommendation?.status === "pending" ? `<div class="notice" role="status">Keep the existing equipment state until this revision is checked. <button class="button button-muted" type="button" data-recompute${busy ? " disabled" : ""}>Recompute decision</button> <button class="button button-muted" type="button" data-refresh${busy ? " disabled" : ""}>Refresh status</button></div>` : "";
-    const body = {command, energy, scenario, evidence: evidenceView}[section]();
+    const pending = run.recommendation?.status === "pending" ? `<div class="notice" role="status">Keep the existing equipment state until this revision is checked. <button class="button button-muted" type="button" data-recompute${busy || needsOperator() ? " disabled" : ""}>Recompute decision</button> <button class="button button-muted" type="button" data-refresh${busy ? " disabled" : ""}>Refresh status</button></div>` : "";
+    const body = {
+      command, campus: () => campusUI.campus(context()), monitoring: () => campusUI.monitor(context()),
+      twin: () => campusUI.twin(context()), energy, optimization: optimizationStudio, decisions: decisionCenter,
+      scenario, evidence: evidenceView,
+    }[section]();
     view.innerHTML = pending + body;
-    if (section === "energy") {
+    if (section === "energy" || section === "command") {
       handleChart("history", forecastProjection().history);
       handleChart("forecast", forecastProjection().points);
     }
@@ -582,19 +661,71 @@
     }
   }
 
-  async function execute(task, {refreshOnConflict = false} = {}) {
+  async function fetchVision() {
+    if (visionLoading || vision) return;
+    visionLoading = true;
+    try {
+      vision = await api("/api/vision/status");
+    } catch {
+      vision = {configured: false};
+    } finally {
+      visionLoading = false;
+      if (section === "monitoring" && !dirtyForm &&
+          !(view.contains(document.activeElement) && document.activeElement?.matches?.("input, select, textarea, button"))) render();
+    }
+  }
+
+  function captureForm(form) {
+    if (!form) return null;
+    return {operation: form.dataset.opForm, payload: form.dataset.opPayload,
+      rating: form.hasAttribute("data-new-rating"),
+      vision: form.hasAttribute("data-vision-form"),
+      fields: Array.from(form.elements).filter((item) => item.name)
+        .map((item) => ({name: item.name, value: item.value, checked: item.checked}))};
+  }
+
+  function findDraftForm(draft) {
+    if (!draft) return null;
+    if (draft.rating) return view.querySelector("form[data-new-rating]");
+    if (draft.vision) return view.querySelector("form[data-vision-form]");
+    return [...view.querySelectorAll("form[data-op-form]")].find((item) =>
+      item.dataset.opForm === draft.operation && item.dataset.opPayload === draft.payload);
+  }
+
+  function restoreForm(draft) {
+    const form = findDraftForm(draft);
+    if (!form) return;
+    for (const field of draft.fields) {
+      const input = form.elements.namedItem(field.name);
+      if (!input) continue;
+      if (input.type === "checkbox") input.checked = field.checked;
+      else input.value = field.value;
+    }
+    form.querySelector("input, select, button")?.focus({preventScroll: true});
+  }
+
+  async function execute(task, {refreshOnConflict = false, success = "", form = null, onSaved = null} = {}) {
     if (busy) return;
     const button = document.activeElement;
     const event = button?.dataset?.event;
     const decision = button?.dataset?.decision;
     const retry = button?.hasAttribute?.("data-refresh");
+    const draft = captureForm(form);
+    let saved = false;
     busy = true;
+    generation++;
     setError();
+    setFeedback();
     render();
     try {
       run = runFrom(await task());
+      saved = true;
+      dirtyForm = false;
+      if (onSaved) onSaved();
+      if (success) setFeedback(success);
       announce(run.recommendation?.reason || "Run updated.");
     } catch (error) {
+      if (error.status === 403 && operatorRequired) operatorKey = "";
       if ((error.status === 409 || error.status >= 500 || error.status == null) && refreshOnConflict) {
         try {
           run = runFrom(await api("/api/runs/current"));
@@ -606,7 +737,9 @@
     } finally {
       busy = false;
       render();
-      if (event) view.querySelector(`[data-event="${event}"]:not([disabled])`)?.focus({preventScroll: true});
+      if (draft && !saved) restoreForm(draft);
+      else if (draft && saved) (findDraftForm(draft)?.querySelector("button[type=submit]") || $("#page-title"))?.focus({preventScroll: true});
+      else if (event) view.querySelector(`[data-event="${event}"]:not([disabled])`)?.focus({preventScroll: true});
       else if (decision) (view.querySelector(`[data-decision="${decision}"]:not([disabled])`) || $("#operator-decision"))?.focus({preventScroll: true});
       else if (retry) (view.querySelector("[data-refresh]:not([disabled])") || $("#page-title"))?.focus({preventScroll: true});
     }
@@ -621,25 +754,142 @@
       return await api("/api/runs/current");
     } catch (error) {
       if (error.status !== 404) throw error;
+      if (needsOperator()) throw new Error("Operator access is required to initialize the hosted workspace.");
       return api("/api/runs", {});
     }
   }
 
-  reset.addEventListener("click", () => execute(() => api("/api/runs", {})));
-  view.addEventListener("submit", (event) => {
-    if (!event.target.matches("form[data-new-rating]")) return;
+  function runRevision(result) {
+    return JSON.stringify([result?.id, result?.change_id ?? list(result?.audit).length,
+      result?.epoch, result?.recommendation?.status]);
+  }
+
+  function canPoll() {
+    return !busy && !dirtyForm && !document.hidden &&
+      !(view.contains(document.activeElement) && document.activeElement?.matches?.("input, select, textarea, button, summary, a"));
+  }
+
+  async function poll() {
+    if (polling || !run || !canPoll()) return;
+    const started = generation;
+    polling = true;
+    try {
+      const next = runFrom(await api("/api/runs/current"));
+      if (started !== generation || !canPoll() || runRevision(next) === runRevision(run)) return;
+      run = next;
+      render();
+      announce("Campus activity updated.");
+    } catch {
+      // A failed background request leaves the current run and any user input visible.
+    } finally {
+      polling = false;
+    }
+  }
+
+  function updateCampus(action, data, form = null) {
+    const body = {action, key: key(), expected_epoch: run.epoch, data};
+    const closeEditor = action === "booking_revise" || action === "booking_cancel";
+    execute(() => api(`/api/runs/${encodeURIComponent(run.id)}/operations`, body), {
+      refreshOnConflict: true, form,
+      success: "Campus operation recorded. The current run is up to date.",
+      onSaved: closeEditor ? () => { activeBookingId = ""; } : null,
+    });
+  }
+
+  reset.addEventListener("click", () => execute(() => api("/api/runs", {}), {
+    success: "A fresh Teaching Lab A run is ready.", onSaved: () => { activeRoomId = ""; activeGroupId = ""; activeBookingId = ""; },
+  }));
+  refresh.addEventListener("click", () => {
+    if (dirtyForm) {
+      setFeedback("Submit this edit or leave the form’s section before refreshing.");
+      return;
+    }
+    execute(latest, {success: "Current run refreshed."});
+  });
+  $("#operator-access").addEventListener("click", () => {
+    $("#operator-key").value = "";
+    $("#operator-dialog").showModal();
+    $("#operator-key").focus();
+  });
+  $("#operator-close").addEventListener("click", () => $("#operator-dialog").close());
+  $("#operator-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    if (event.target.reportValidity()) {
-      const active_w = Number(new FormData(event.target).get("active_w"));
-      execute(() => api("/api/runs", {active_w}));
+    const input = $("#operator-key");
+    if (!input.reportValidity()) return;
+    operatorKey = input.value;
+    input.value = "";
+    $("#operator-dialog").close();
+    execute(latest, {success: "Operator key loaded for this tab."});
+  });
+  view.addEventListener("input", (event) => {
+    if (event.target.closest("form")) dirtyForm = true;
+  });
+  view.addEventListener("change", (event) => {
+    if (event.target.matches("select[data-plan-group], select[data-forecast-room]")) {
+      const query = event.target.hasAttribute("data-plan-group") ? "select[data-plan-group]" : "select[data-forecast-room]";
+      if (event.target.hasAttribute("data-plan-group")) activeGroupId = event.target.value;
+      else forecastRoomId = event.target.value;
+      render();
+      view.querySelector(query)?.focus({preventScroll: true});
+    }
+  });
+  view.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!form.matches("form[data-new-rating], form[data-op-form], form[data-vision-form]")) return;
+    event.preventDefault();
+    if (!form.reportValidity() || busy || !run) return;
+    if (form.dataset.opForm) {
+      updateCampus(form.dataset.opForm, campusUI.dataFromForm(form), form);
+    } else if (form.hasAttribute("data-vision-form")) {
+      const room_id = new FormData(form).get("room_id");
+      const body = {room_id, key: key(), expected_epoch: run.epoch};
+      execute(() => api(`/api/runs/${encodeURIComponent(run.id)}/vision`, body), {
+        form, refreshOnConflict: true, success: "Local clip analyzed. Aggregate occupancy and applicable constraints updated.",
+      });
+    } else {
+      const values = new FormData(form);
+      const active_w = Number(values.get("active_w"));
+      const scenario = values.get("scenario");
+      execute(() => api("/api/runs", {active_w, scenario}), {
+        form, success: "A new scenario run is ready.", onSaved: () => { activeRoomId = ""; activeGroupId = ""; activeBookingId = ""; forecastRoomId = ""; },
+      });
     }
   });
   view.addEventListener("click", (event) => {
+    const access = event.target.closest("a[data-ops-link]");
+    if (access) {
+      opsTab = access.dataset.opsLink;
+      if (section === "campus") {
+        dirtyForm = false;
+        render({focusTitle: true});
+      }
+    }
     const button = event.target.closest("button");
     if (!button || button.disabled) return;
     const type = button.dataset.event;
     const stillValid = Boolean(run?.id);
-    if (stillValid && type) {
+    if (button.dataset.opsTab) {
+      opsTab = button.dataset.opsTab;
+      activeBookingId = "";
+      dirtyForm = false;
+      setError();
+      setFeedback();
+      render();
+      view.querySelector("[data-ops-tab][aria-current]")?.focus({preventScroll: true});
+    } else if (button.dataset.selectRoom) {
+      activeRoomId = button.dataset.selectRoom;
+      dirtyForm = false;
+      render();
+      view.querySelector("[data-select-room][aria-pressed='true']")?.focus({preventScroll: true});
+    } else if (button.hasAttribute("data-edit-booking")) {
+      activeBookingId = button.dataset.editBooking;
+      dirtyForm = false;
+      setError();
+      render();
+      view.querySelector("form[data-op-form='booking_revise'] input")?.focus();
+    } else if (stillValid && button.dataset.opAction) {
+      updateCampus(button.dataset.opAction, JSON.parse(button.dataset.opPayload || "{}"));
+    } else if (stillValid && type) {
       const body = {type, key: key(), expected_epoch: run.epoch};
       execute(() => api(`/api/runs/${encodeURIComponent(run.id)}/events`, body), {refreshOnConflict: true});
     } else if (stillValid && button.dataset.decision) {
@@ -658,12 +908,23 @@
     const destination = window.location.hash.slice(1);
     if (!Object.hasOwn(names, destination)) return;
     section = destination;
+    dirtyForm = false;
     window.scrollTo(0, 0);
     render({focusTitle: true});
     if (section === "evidence" && !evidence) fetchEvidence();
+    if (section === "monitoring" && !vision) fetchVision();
   });
 
   busy = false;
-  execute(latest);
+  execute(async () => {
+    try {
+      operatorRequired = (await api("/api/config")).operator_required === true;
+    } catch {
+      operatorRequired = false;
+    }
+    return latest();
+  });
   if (section === "evidence") fetchEvidence();
+  if (section === "monitoring") fetchVision();
+  window.setInterval(poll, 3000);
 })();

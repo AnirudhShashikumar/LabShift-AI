@@ -1,6 +1,7 @@
 """FastAPI/static operator console derived from MARTIAN's application layout."""
 
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
 from hmac import compare_digest
 import json
 import os
@@ -28,6 +29,7 @@ class Input(BaseModel):
 
 class Reset(Input):
     active_w: int = Field(default=2400, ge=400, le=20_000)
+    scenario: Literal["standard", "multi-room"] = "standard"
 
 
 class Command(Input):
@@ -48,6 +50,15 @@ class InputCommand(Command):
     snapshot: Snapshot
 
 
+class OperationCommand(Command):
+    action: str = Field(pattern=r"^[a-z_]{1,40}$")
+    data: dict[str, object] = Field(default_factory=dict, max_length=16)
+
+
+class ClipCommand(Command):
+    room_id: Literal["lab-a", "lab-b"]
+
+
 def _evidence(filename):
     path = PROJECT / "evidence" / filename
     if not path.is_file():
@@ -59,6 +70,7 @@ def create_app(*, db_path: str | Path | None = None):
     local_hosts = ("localhost", "127.0.0.1", "[::1]", "testserver")
     hosts = tuple(value.strip() for value in os.getenv("LABSHIFT_ALLOWED_HOSTS", "").split(",") if value.strip())
     operator_key = os.environ.get("LABSHIFT_OPERATOR_KEY", "")
+    authorized_clip = os.environ.get("LABSHIFT_AUTHORIZED_OCCUPANCY_CLIP")
     if set(hosts) - set(local_hosts) and len(operator_key) < 24:
         raise RuntimeError("A scoped operator key of at least 24 characters is required for remote hosting.")
     store = Store(Path(db_path or os.getenv("LABSHIFT_DB_PATH", str(PROJECT / ".labshift" / "state.sqlite3"))))
@@ -68,7 +80,7 @@ def create_app(*, db_path: str | Path | None = None):
         store.initialize()
         yield
 
-    application = FastAPI(title="LabShift Energy", version="1.0.0", lifespan=lifespan,
+    application = FastAPI(title="LabShift Energy", version="1.1.0", lifespan=lifespan,
                           docs_url=None, redoc_url=None, openapi_url=None)
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=list(hosts or local_hosts))
     application.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -110,6 +122,10 @@ def create_app(*, db_path: str | Path | None = None):
     def live():
         return {"status": "ok", "application": "LabShift Energy"}
 
+    @application.get("/api/config")
+    def config():
+        return {"operator_required": bool(operator_key), "vision_configured": bool(authorized_clip)}
+
     @application.get("/readyz")
     def ready():
         from contextlib import closing
@@ -123,6 +139,7 @@ def create_app(*, db_path: str | Path | None = None):
         return {
             "forecast_benchmark": _evidence("forecast_benchmark.json"),
             "policy_benchmark": _evidence("policy_benchmark.json"),
+            "operational_benchmark": _evidence("operational_benchmark.json"),
             "accounting": {
                 "scope": "Eligible workstation group over a matched operating window",
                 "tariff_inr_per_kwh": TARIFF_INR,
@@ -139,7 +156,7 @@ def create_app(*, db_path: str | Path | None = None):
     @application.post("/api/runs", status_code=201)
     def new_run(command: Reset, request: Request):
         require_operator(request)
-        return store.create(command.active_w)
+        return store.create(command.active_w, command.scenario)
 
     @application.get("/api/runs/{run_id}")
     def read_run(run_id: str):
@@ -158,6 +175,34 @@ def create_app(*, db_path: str | Path | None = None):
     def import_inputs(run_id: str, command: InputCommand, request: Request):
         require_operator(request)
         return store.import_inputs(run_id, command.key, command.expected_epoch, command.snapshot)
+
+    @application.post("/api/runs/{run_id}/operations")
+    def campus_operation(run_id: str, command: OperationCommand, request: Request):
+        require_operator(request)
+        return store.operations(run_id, command.action, command.data, command.key, command.expected_epoch)
+
+    @application.get("/api/vision/status")
+    def vision_status():
+        return {"configured": bool(authorized_clip), "mode": "local clip", "live_camera": False}
+
+    @application.post("/api/runs/{run_id}/vision")
+    def vision_replay(run_id: str, command: ClipCommand, request: Request):
+        from .vision_replay import analyze_clip
+
+        require_operator(request)
+        if not authorized_clip:
+            raise HTTPException(409, "No authorized recording is configured on this server.")
+        current = store.get(run_id)
+        if current["epoch"] != command.expected_epoch:
+            raise HTTPException(409, "This version is stale. Reload the current decision.")
+        start = datetime.fromisoformat(current["as_of"]) + timedelta(seconds=1)
+        try:
+            replay = analyze_clip(Path(authorized_clip), started_at=start.isoformat(),
+                                  authorized=True, max_samples=8)
+        except (RuntimeError, ValueError) as error:
+            raise HTTPException(503, str(error)) from error
+        return store.operations(run_id, "vision_clip", {"room_id": command.room_id}, command.key,
+                                command.expected_epoch, clip=replay)
 
     @application.post("/api/runs/{run_id}/recompute")
     def recompute(run_id: str, request: Request):

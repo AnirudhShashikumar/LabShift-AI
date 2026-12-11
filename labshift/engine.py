@@ -25,7 +25,8 @@ def slot_starts(snapshot: Snapshot):
 
 def baseline_schedule(snapshot: Snapshot):
     """Retain existing mode obligations, then follow the active current plan."""
-    count = len(slot_starts(snapshot))
+    starts = slot_starts(snapshot)
+    count = len(starts)
     schedule = {}
     for group in snapshot.groups:
         if not group.controllable:
@@ -36,6 +37,19 @@ def baseline_schedule(snapshot: Snapshot):
             carryover = min(count, max(0, group.min_standby - group.initial_slots))
             if count - carryover < group.min_active:
                 carryover = count
+        if group.current_policy_state == STANDBY:
+            target = next((index for index, start in enumerate(starts) if any(
+                booking.room_id == group.room_id and booking.status == "scheduled"
+                and start < booking.end
+                and booking.start - timedelta(minutes=booking.prep_minutes)
+                    < start + timedelta(minutes=snapshot.step_minutes)
+                for booking in snapshot.bookings
+            ) or any(
+                work.group_id == group.id and start < work.end
+                and work.start < start + timedelta(minutes=snapshot.step_minutes)
+                for work in snapshot.workloads
+            )), count)
+            carryover = max(carryover, target)
         schedule[group.id] = [STANDBY] * carryover + [ACTIVE] * (count - carryover)
     return schedule
 
@@ -148,7 +162,7 @@ def _group_variables(model, group, rule, step_minutes):
     previous = int(group.initial_state == ACTIVE)
     min_initial = group.min_active if previous else group.min_standby
     carryover = max(0, min_initial - group.initial_slots)
-    primary, changes = [], []
+    primary, changes, starts = [], [], []
     for index, current in enumerate(modes):
         required, _ = rule[index]
         if index < carryover:
@@ -172,8 +186,9 @@ def _group_variables(model, group, rule, step_minutes):
         primary.extend((current * step_minutes * (group.active_w - group.standby_w),
                         turn_on * group.startup_wmin))
         changes.extend((turn_on, turn_off))
+        starts.append(turn_on)
         previous = current
-    return modes, primary, changes
+    return modes, primary, changes, starts
 
 
 def solve(snapshot: Snapshot, *, timeout_seconds: float = 5.0) -> dict:
@@ -185,15 +200,20 @@ def solve(snapshot: Snapshot, *, timeout_seconds: float = 5.0) -> dict:
     latest_bookings = _bookings_at_latest_revision(snapshot.bookings)
     model = cp_model.CpModel()
     all_modes, primary, changes = {}, [], []
-    candidates, constraints = [], set()
+    candidates, constraints, startups = [], set(), []
     for group in snapshot.groups:
         policy = _slot_policy(snapshot, group, starts, baseline[group.id], latest_bookings)
         candidates.extend(_candidates(snapshot, group, starts, policy, baseline[group.id], latest_bookings))
         constraints.update(reason for _, reasons in policy for reason in reasons)
-        modes, energy, transitions = _group_variables(model, group, policy, snapshot.step_minutes)
+        modes, energy, transitions, group_starts = _group_variables(model, group, policy, snapshot.step_minutes)
         all_modes[group.id] = modes
         primary.extend(energy)
         changes.extend(transitions)
+        startups.append(group_starts)
+    if snapshot.max_startups_per_slot is not None:
+        for simultaneous in zip(*startups, strict=True):
+            model.add(sum(simultaneous) <= snapshot.max_startups_per_slot)
+        constraints.add(f"Shared circuit: at most {snapshot.max_startups_per_slot} equipment startup per slot")
     constraints.add("Honor minimum operating periods and the horizon boundary")
     model.minimize((len(changes) + 1) * sum(primary) + sum(changes))
 

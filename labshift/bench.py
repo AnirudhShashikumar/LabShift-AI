@@ -35,6 +35,7 @@ def run():
         "Unavailable meter map": apply_event(cancelled, Event.METER_GAP),
         "Efficient baseline": efficient,
         "Altered 2.0 kW draw": apply_event(fixture(active_w=2000), Event.CANCEL),
+        "Two labs · shared startup circuit": apply_event(fixture(variant="multi-room"), Event.CANCEL),
     }
     outputs = []
     for name, snapshot in cases.items():
@@ -47,7 +48,7 @@ def run():
     check = validate(cancelled, forged, epoch=cancelled.epoch)
     return {
         "status": "executed",
-        "source": "Deterministic Teaching Lab A fixtures. Modeled equipment power and durations.",
+        "source": "Deterministic Teaching Lab fixtures. Modeled equipment power and durations.",
         "executed_at": datetime.now(UTC).isoformat(), "schema_version": 1,
         "platform": f"{platform.system()} {platform.machine()}", "ortools": ortools.__version__,
         "scenario_count": len(cases), "rows": outputs,

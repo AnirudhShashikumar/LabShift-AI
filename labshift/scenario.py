@@ -46,33 +46,46 @@ def when(hour: int, minute: int = 0) -> datetime:
     return datetime(2026, 12, 12, hour, minute, tzinfo=ZONE)
 
 
-def fixture(active_w: int = 2400) -> Snapshot:
+def fixture(active_w: int = 2400, variant: str = "standard") -> Snapshot:
     origin = when(13, 15)
+    coordinated = variant == "multi-room"
+    second = Group(id="lab-b-workstations", label="Teaching Lab B workstations", room_id="lab-b",
+                   active_w=1600, standby_w=300, controllable=True)
     return Snapshot(
         as_of=origin,
         start=when(14),
         end=when(15, 30),
         epoch=1,
+        variant=variant,
+        max_startups_per_slot=1 if coordinated else None,
         groups=(
             Group(id=GROUP_ID, label="Teaching Lab A workstations", room_id=ROOM_ID,
                   active_w=active_w, standby_w=400, controllable=True),
             Group(id="lab-a-essential", label="Network and essential services", room_id=ROOM_ID,
                   active_w=350, standby_w=350, controllable=False),
+            second,
         ),
         bookings=(
             Booking(id="lab-a-1400", room_id=ROOM_ID, start=when(14), end=when(15),
                     prep_minutes=30, status="scheduled", revision=1, known_at=when(12)),
             Booking(id="lab-a-1530", room_id=ROOM_ID, start=when(15, 30), end=when(16, 30),
                     prep_minutes=30, status="scheduled", revision=1, known_at=when(12)),
+            Booking(id="lab-b-1400", room_id="lab-b", start=when(14), end=when(15),
+                    prep_minutes=30, status="cancelled" if coordinated else "scheduled",
+                    revision=1, known_at=when(12)),
+            Booking(id="lab-b-1530", room_id="lab-b", start=when(15, 30), end=when(16, 30),
+                    prep_minutes=30, status="scheduled", revision=1, known_at=when(12)),
         ),
-        occupancy=(Observation(room_id=ROOM_ID, state="vacant", observed_at=when(13, 14)),),
+        occupancy=tuple(Observation(room_id=room, state="vacant", observed_at=when(13, 14))
+                        for room in (ROOM_ID, "lab-b")),
         meter_valid=True,
         weather_valid=True,
-        comparison_groups=(GROUP_ID,),
+        comparison_groups=(GROUP_ID, second.id) if coordinated else (GROUP_ID,),
         meter_readings=tuple(
-            MeterReading(group_id=GROUP_ID, start=origin - timedelta(minutes=15 * i),
-                         end=origin - timedelta(minutes=15 * (i - 1)), wh=active_w / 4,
+            MeterReading(group_id=group_id, start=origin - timedelta(minutes=15 * i),
+                         end=origin - timedelta(minutes=15 * (i - 1)), wh=watts / 4,
                          known_at=origin - timedelta(minutes=15 * (i - 1)))
+            for group_id, watts in ((GROUP_ID, active_w), (second.id, second.active_w))
             for i in range(4, 0, -1)
         ),
         weather=(
@@ -104,12 +117,18 @@ def apply_event(snapshot: Snapshot, event: Event) -> Snapshot:
             if booking.id == "lab-a-1400" else booking.model_dump()
             for booking in snapshot.bookings
         ]
-    if event in {Event.CANCEL, Event.OCCUPANCY, Event.CONFIRM_VACANCY}:
-        data["occupancy"] = [
-            *[item.model_dump() for item in snapshot.occupancy if item.room_id != ROOM_ID],
-            {"room_id": ROOM_ID, "state": "occupied" if event == Event.OCCUPANCY else "vacant",
-             "observed_at": now - timedelta(minutes=1) if event == Event.CANCEL else now},
-        ]
+    views = {item.room_id: item for item in snapshot.occupancy}
+    operational_rooms = (ROOM_ID, "lab-b") if snapshot.variant == "multi-room" else (ROOM_ID,)
+    if event == Event.CANCEL:
+        for room in operational_rooms:
+            if room in views and views[room].state == "vacant":
+                views[room] = Observation(room_id=room, state="vacant", observed_at=now - timedelta(minutes=1))
+    elif event == Event.OCCUPANCY:
+        views[ROOM_ID] = Observation(room_id=ROOM_ID, state="occupied", observed_at=now)
+    elif event == Event.CONFIRM_VACANCY:
+        for room in operational_rooms:
+            views[room] = Observation(room_id=room, state="vacant", observed_at=now)
+    data["occupancy"] = list(views.values())
     if event == Event.PROTECT:
         data["workloads"] = [*snapshot.workloads, Workload(
             group_id=GROUP_ID, start=snapshot.start, end=snapshot.end, label="Required patch workload"

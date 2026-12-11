@@ -1,5 +1,7 @@
 # MARTIAN reuse audit
 
+**12 December 2026 update** · BlackSwan confirmed organizer permission for the selected Mission 05 reuse scope. The [current feature parity matrix](MARTIAN_FEATURE_PARITY.md) supersedes the exclusion and clearance notes below. The earlier tables describe the Mission 03 baseline.
+
 11 December 2026, IST. Source snapshot is the sibling MARTIAN Git project's main at e31431d. The source tree was clean before development. Origin is retained in the source repository. LabShift runs independently from this directory and does not call the source application.
 
 | Source component | Evidence from inspection and tests | Reuse decision |

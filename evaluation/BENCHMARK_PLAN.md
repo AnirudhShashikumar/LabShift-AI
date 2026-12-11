@@ -1,6 +1,21 @@
 # PS09 benchmark and validation plan
 
-All thresholds below are internal design targets. Record each outcome, including failures and holds. No evaluation results exist for LabShift Energy.
+## Executed evidence · Mission 05
+
+| Lane | Reproduction | Result and limit |
+| --- | --- | --- |
+| Public external forecasting | `./run_labshift.sh -m labshift.forecast_bench --csv /path/to/Bear_clean_2016.csv --output evidence/forecast_benchmark.json` | 1,008 held-out hourly predictions per model across three educational meters. Seasonal naive MAE/RMSE 3.865/7.557 kWh. LightGBM 4.564/7.968 kWh. The difference is specific to these external series and held-out windows. |
+| Synthetic policy benchmark | `./run_labshift.sh -m labshift.bench` | 40 comparisons across ten scenarios and four policies. Fixed, guarded timetable, guarded occupancy and CP-SAT use the same data and validation. The canonical result is 3.6 → 1.6 kWh. The coordinated result is 6.0 → 3.025 kWh. Optimizer and guarded rules tie in those two fixtures. The test harness includes deliberate violations and records their rejection. |
+| Cross-module replay and latency | `./run_labshift.sh -m labshift.mission05_bench --repeat 5` | Ten cases pass across five repetitions using local in-process HTTP and SQLite WAL on Apple silicon. Cancellation p95 43.25 ms, stale approval p95 2.55 ms, two-lab solve p95 16.47 ms. Reset p95 633.86 ms includes first-use initialization. These sample sizes describe this run. |
+| Facility impact | Authorized calibrated pilot to be designed with campus facilities. | Opportunities are modeled from power, mode and interval duration. Readback uses simulated intervals. No measured field intervention, staff study or monetary savings are claimed. |
+
+[External dataset and metrics](../evidence/forecast_benchmark.json) · [Simulated policies](../evidence/policy_benchmark.json) · [Timed operations](../evidence/operational_benchmark.json)
+
+## Original evaluation design
+
+Targets below describe the original plan. Use the executed evidence above for measured results.
+
+Record each outcome, including failures and holds.
 
 | Hypothesis | Dataset, comparator and truth | Target and acceptance | Caveat |
 | --- | --- | --- | --- |

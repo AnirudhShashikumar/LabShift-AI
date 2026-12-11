@@ -1,0 +1,80 @@
+{
+  "status": "executed",
+  "executed_at": "2026-12-11T18:47:25.501543+00:00",
+  "source": "Local in-process HTTP via FastAPI TestClient and a temporary SQLite WAL database.",
+  "platform": "Darwin arm64",
+  "scope": "Synthetic cases, local runtime. Includes first-use model availability/cache costs. No network latency.",
+  "repetitions": 5,
+  "rows": [
+    {
+      "case": "Reset workspace",
+      "samples": 5,
+      "median_ms": 12.23,
+      "p95_ms": 633.86,
+      "result": "Passed"
+    },
+    {
+      "case": "Timetable cancellation",
+      "samples": 5,
+      "median_ms": 14.8,
+      "p95_ms": 43.25,
+      "result": "Passed"
+    },
+    {
+      "case": "Occupancy-to-Hold",
+      "samples": 5,
+      "median_ms": 15.61,
+      "p95_ms": 23.92,
+      "result": "Passed"
+    },
+    {
+      "case": "Vacancy sampling",
+      "samples": 15,
+      "median_ms": 14.81,
+      "p95_ms": 38.73,
+      "result": "Passed"
+    },
+    {
+      "case": "Contextual mobility entry",
+      "samples": 5,
+      "median_ms": 6.89,
+      "p95_ms": 7.47,
+      "result": "Passed"
+    },
+    {
+      "case": "Lab allocation request",
+      "samples": 5,
+      "median_ms": 6.52,
+      "p95_ms": 6.88,
+      "result": "Passed"
+    },
+    {
+      "case": "Allocation approval to Hold",
+      "samples": 5,
+      "median_ms": 15.04,
+      "p95_ms": 17.71,
+      "result": "Passed"
+    },
+    {
+      "case": "Stale approval guard",
+      "samples": 5,
+      "median_ms": 2.37,
+      "p95_ms": 2.55,
+      "result": "Passed"
+    },
+    {
+      "case": "Reset two-lab scenario",
+      "samples": 5,
+      "median_ms": 12.42,
+      "p95_ms": 12.87,
+      "result": "Passed"
+    },
+    {
+      "case": "Two-lab coordinated solve",
+      "samples": 5,
+      "median_ms": 15.41,
+      "p95_ms": 16.47,
+      "result": "Passed"
+    }
+  ]
+}

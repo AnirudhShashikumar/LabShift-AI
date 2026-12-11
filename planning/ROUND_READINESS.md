@@ -20,7 +20,8 @@
 - [x] Authorize and implement the local derivative using selected MARTIAN components. [Build tracker](../BUILD_TRACKER.md)
 - [x] Verify the complete local workflow, public-meter forecast evaluation and simulated intervention replay.
 - [x] Exercise late-booking Hold, reset, fresh approval and simulated meter readback in the browser.
-- [ ] Confirm organizer disposition for pre-existing project reuse and any required demo recording or hosting. [Reuse audit](../MARTIAN_REUSE_AUDIT.md)
+- [x] Record BlackSwan’s organizer reuse approval for the selected scope and verify Mission 05 parity locally. [Feature parity](../MARTIAN_FEATURE_PARITY.md)
+- [ ] If a hosted demo is required, verify HTTPS, access, restart and readiness on the authorized destination. Verify the final briefing and upload instructions separately.
 
 ## Finale · 28–29 December
 

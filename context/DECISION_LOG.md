@@ -13,4 +13,7 @@
 | 2026-12-11 | Recommend one local-first Python service and separate public-forecast and simulated policy evidence. | Fresh-environment, data, safety and delivery gates are documented. Build approval remains pending. [Mission 03 blueprint](../ULTIMATE_BUILD_BLUEPRINT.md) |
 | 2026-12-11 | Build a separate LabShift derivative from the reusable MARTIAN application and workflow patterns. | User authorized implementation. Local build and benchmarks are verified. Original project preserved. Adaptation is attributed and external clearance remains open. [Reuse audit](../MARTIAN_REUSE_AUDIT.md) |
 
+| 2026-12-12 | Integrate MARTIAN campus workflows into one LabShift snapshot and keep the approved reuse explicit. | BlackSwan confirmed organizer approval for the selected scope. Energy-relevant events advance the decision epoch. Context-only events share history without changing the electrical plan. [Parity and verification](../MARTIAN_FEATURE_PARITY.md) |
+| 2026-12-12 | Ship deterministic synthetic operations and local aggregate clip replay with human-reviewed advice. | Supports reproducible verification, protects privacy and leaves physical control for an authorized pilot. [Architecture](../docs/ARCHITECTURE.md) |
+
 For each product decision, record the date, decision, rationale, and relevant evidence.

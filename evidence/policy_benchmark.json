@@ -1,11 +1,11 @@
 {
   "status": "executed",
-  "source": "Deterministic Teaching Lab A fixtures. Modeled equipment power and durations.",
-  "executed_at": "2026-12-11T14:28:53.355374+00:00",
+  "source": "Deterministic Teaching Lab fixtures. Modeled equipment power and durations.",
+  "executed_at": "2026-12-11T18:47:23.630281+00:00",
   "schema_version": 1,
   "platform": "Darwin arm64",
   "ortools": "9.15.6755",
-  "scenario_count": 9,
+  "scenario_count": 10,
   "rows": [
     {
       "policy": "Fixed current plan",
@@ -53,7 +53,7 @@
       "raw_proposal_rejected": false,
       "reason": "",
       "scenario": "Normal class",
-      "duration_ms": 1.869
+      "duration_ms": 1.825
     },
     {
       "policy": "Fixed current plan",
@@ -101,7 +101,7 @@
       "raw_proposal_rejected": false,
       "reason": "",
       "scenario": "Cancelled class",
-      "duration_ms": 0.63
+      "duration_ms": 0.797
     },
     {
       "policy": "Fixed current plan",
@@ -149,7 +149,7 @@
       "raw_proposal_rejected": false,
       "reason": "",
       "scenario": "Replacement booking",
-      "duration_ms": 0.547
+      "duration_ms": 0.563
     },
     {
       "policy": "Fixed current plan",
@@ -197,7 +197,7 @@
       "raw_proposal_rejected": false,
       "reason": "",
       "scenario": "Unexpected occupancy",
-      "duration_ms": 0.451
+      "duration_ms": 0.685
     },
     {
       "policy": "Fixed current plan",
@@ -245,7 +245,7 @@
       "raw_proposal_rejected": false,
       "reason": "",
       "scenario": "Stale occupancy",
-      "duration_ms": 0.435
+      "duration_ms": 0.597
     },
     {
       "policy": "Fixed current plan",
@@ -293,7 +293,7 @@
       "raw_proposal_rejected": false,
       "reason": "",
       "scenario": "Protected workload",
-      "duration_ms": 0.405
+      "duration_ms": 0.57
     },
     {
       "policy": "Fixed current plan",
@@ -339,9 +339,9 @@
       "savings_kwh": 0.0,
       "passed": true,
       "raw_proposal_rejected": true,
-      "reason": "Schedule must cover exactly its equipment scope. Missing: ['lab-a-essential', 'lab-a-workstations']. Unexpected: [].",
+      "reason": "Schedule must cover exactly its equipment scope. Missing: ['lab-a-essential', 'lab-a-workstations', 'lab-b-workstations']. Unexpected: [].",
       "scenario": "Unavailable meter map",
-      "duration_ms": 0.412
+      "duration_ms": 0.526
     },
     {
       "policy": "Fixed current plan",
@@ -389,7 +389,7 @@
       "raw_proposal_rejected": false,
       "reason": "",
       "scenario": "Efficient baseline",
-      "duration_ms": 0.435
+      "duration_ms": 0.563
     },
     {
       "policy": "Fixed current plan",
@@ -437,7 +437,55 @@
       "raw_proposal_rejected": false,
       "reason": "",
       "scenario": "Altered 2.0 kW draw",
-      "duration_ms": 0.666
+      "duration_ms": 0.647
+    },
+    {
+      "policy": "Fixed current plan",
+      "status": "Current policy",
+      "baseline_kwh": 6.0,
+      "plan_kwh": 6.0,
+      "savings_kwh": 0.0,
+      "passed": true,
+      "raw_proposal_rejected": false,
+      "reason": "",
+      "scenario": "Two labs \u00b7 shared startup circuit",
+      "duration_ms": null
+    },
+    {
+      "policy": "Guarded timetable rule",
+      "status": "Validated by shared service checks",
+      "baseline_kwh": 6.0,
+      "plan_kwh": 3.025,
+      "savings_kwh": 2.975,
+      "passed": true,
+      "raw_proposal_rejected": false,
+      "reason": "",
+      "scenario": "Two labs \u00b7 shared startup circuit",
+      "duration_ms": null
+    },
+    {
+      "policy": "Guarded occupancy rule",
+      "status": "Validated by shared service checks",
+      "baseline_kwh": 6.0,
+      "plan_kwh": 3.025,
+      "savings_kwh": 2.975,
+      "passed": true,
+      "raw_proposal_rejected": false,
+      "reason": "",
+      "scenario": "Two labs \u00b7 shared startup circuit",
+      "duration_ms": null
+    },
+    {
+      "policy": "CP-SAT",
+      "status": "OPTIMAL",
+      "baseline_kwh": 6.0,
+      "plan_kwh": 3.025,
+      "savings_kwh": 2.975,
+      "passed": true,
+      "raw_proposal_rejected": false,
+      "reason": "",
+      "scenario": "Two labs \u00b7 shared startup circuit",
+      "duration_ms": 1.217
     }
   ],
   "independent_invalid_plan_rejected": true,

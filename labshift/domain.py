@@ -17,6 +17,7 @@ class Group(Input):
     standby_w: int = Field(ge=0, le=100_000)
     controllable: bool
     initial_state: Literal["active", "standby"] = "active"
+    current_policy_state: Literal["active", "standby"] = "active"
     initial_slots: int = Field(default=4, ge=0, le=96)
     min_active: int = Field(default=1, ge=1, le=96)
     min_standby: int = Field(default=1, ge=1, le=96)
@@ -50,6 +51,7 @@ class Observation(Input):
     room_id: str
     state: Literal["vacant", "occupied", "unknown"]
     observed_at: AwareDatetime
+    origin: Literal["simulation", "replay", "clip_inference"] = "simulation"
 
 
 class Workload(Input):
@@ -71,7 +73,7 @@ class MeterReading(Input):
     end: AwareDatetime
     wh: float = Field(ge=0, le=100_000)
     known_at: AwareDatetime
-    origin: Literal["simulated"] = "simulated"
+    origin: Literal["simulated", "operator reported"] = "simulated"
 
     @model_validator(mode="after")
     def valid_read(self):
@@ -113,6 +115,8 @@ class Snapshot(Input):
     site_id: Literal["teaching-campus-demo"] = "teaching-campus-demo"
     schema_version: Literal[1] = 1
     policy_version: Literal["PS09-demo-v1"] = "PS09-demo-v1"
+    max_startups_per_slot: int | None = Field(default=None, ge=1, le=10)
+    variant: Literal["standard", "multi-room"] = "standard"
 
     @model_validator(mode="after")
     def scope_and_clock(self):
