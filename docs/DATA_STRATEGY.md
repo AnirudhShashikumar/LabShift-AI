@@ -1,0 +1,44 @@
+# Data strategy and dictionary
+
+## Acquisition and evidence lanes
+
+1. **Authorized campus lane.** Request one teaching-lab cluster and a known meter boundary. Seek 12 weeks of 15-minute meter intervals and schedule revisions, ideally 6–12 months for holidays and seasons. Ask for load ratings, protected equipment, read semantics, electricity category and one redacted bill, with maintenance and aggregate counts only where authorized. Weekly/monthly bills alone cannot identify 15-minute room events. Keep the original time zone and map room and meter relationships with facilities staff. Require a trustworthy map, scope approval and sufficient observations before making site-specific claims.
+2. **External forecast lane.** Use BDG2 electricity and paired weather as the first accessible benchmark. Use one or more HKUST meter groups as independent campus realism checks. Grade at the native resolution. Do not upsample demand as though it were measured. External load/weather tests have no academic-timetable or device-control ground truth.
+3. **Paired simulation lane.** Use a hypothetical campus lab, generated in a later authorized phase. Declare physical constants and fault scenarios, label every synthetic field and compare both policies under identical latent occupancy, weather, events and asset conditions. Display all five PS09 streams. For an India-weather replay, use qualified issue-time forecasts when available, or use a fixed weather forecast surrogate disclosed as simulated. Actual reanalysis can drive the environment but future observed weather is unavailable to the model. Keep the lanes in different tenant IDs and run manifests. Never join unrelated building meter data to simulated room identities as a measured intervention.
+
+| Dataset / download | Resolution, features and provenance | Rights, limitations and use |
+| --- | --- | --- |
+| BDG2, [author repository](https://github.com/buds-lab/building-data-genome-project-2) | 2016–17, hourly, 3,053 meters, 1,636 nonresidential buildings across multiple sites, plus weather and metadata. Raw gaps and heterogeneous meter channels require QC. | The repo’s [license](https://github.com/buds-lab/building-data-genome-project-2/blob/master/LICENSE) is CC BY-SA 4.0. Verify redistribution requirements. Forecast electricity at native grain. No linked session or room occupancy labels. |
+| ASHRAE GEPIII, [competition data](https://www.kaggle.com/competitions/ashrae-energy-prediction/data) | Hourly subset/related competition material, weather, metadata, about 20 million public training points. | Platform access and terms apply. Overlaps the BDG2 source pool. Avoid treating it as independent generalization evidence. |
+| HKUST campus smart meters, [paper and data availability](https://www.nature.com/articles/s41597-024-04106-1) · [Dryad release](https://doi.org/10.5061/dryad.dk3j9kd5h6) | 1,432 metering points from equipment and spaces. Published dataset includes 30-minute exports and meter metadata. Paper reports ~773 MB raw. | Check accompanying reuse terms. Inspect per-meter dates and missingness before selecting a continuous period. No timetable alignment. |
+| UCI Occupancy Detection, [author data card](https://archive.ics.uci.edu/dataset/357/occupancy-detection) | 20,560 minute-level binary occupancy observations in an office with temperature, humidity, light and CO₂. | CC BY 4.0. Test proxy features and missingness handling, without treating this as a campus dataset. |
+| UCI Appliances Energy Prediction, [author data card](https://archive.ics.uci.edu/dataset/374/appliances+energy+prediction) | 19,735 ten-minute Belgian domestic observations, appliances and light Wh, indoor climate and airport weather. | CC BY 4.0 per card. Pipeline sanity check only. No academic calendar or credible institutional load calibration. |
+| AlphaBuilding, [data and methods](https://pmc.ncbi.nlm.nih.gov/articles/PMC8355154/) | Simulated 10-minute loads, occupancy and HVAC/lighting/plug conditions under EnergyPlus reference buildings and weather. | Check release-specific terms and scenarios before downloading. Separate synthetic evidence and geographic limits. |
+| ERA5, [Copernicus data catalogue](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels?tab=overview) | Hourly gridded historical meteorology. Use IMD normals as plausibility context. | Follow CDS terms. Reanalysis is observed retrospectively and cannot serve as future as-of forecast input in a fair test. |
+
+## Schema
+
+Use UTC `interval_start`, inclusive/exclusive intervals and a site time zone for display. Site exports declare native interval and whether values are instantaneous, interval totals or cumulative. Reconcile timestamps, revisions, regularity, device drift and scale before feature generation. A measured zero is valid. Blank, stale and invalid values have different flags.
+
+| Field | Type / unit | Source and cadence | Range and missing treatment | Sensitivity / use |
+| --- | --- | --- | --- | --- |
+| site_id, building_id, room_id, meter_id, asset_group_id | stable string | Authorized or synthetic registry, versioned | IDs must resolve in same site. Quarantine unknown mapping. | Internal, joins and scopes |
+| interval_start, interval_end, recorded_at, as_of | timestamp | Every record | UTC order, no overlap or cutoff leakage. Quarantine invalid rows. | Internal, time alignment |
+| schedule_revision, session_start/end, room_service | ID, timestamps, enum | Timetable event and cancellation feed | Version snapshots, service requirement by room. Hold when stale or contradictory. | Internal, omit roster and names |
+| occupied_state, occupancy_count, quality | enum, integer, enum | Aggregate signal per slot | 0..capacity, unknown when absent. Low-confidence counts never authorize power-down. | Restricted aggregate, service protection |
+| asset_state, utilization, state_power_kw | enum, 0..1, kW | Equipment inventory and status, 15 min where available | Validate allowed modes, power envelope and calibrated mapping. Unknown stays protected. | Internal, state energy |
+| energy_kwh, demand_kw | nonnegative numeric | Meter interval or counter | Differentiate validated counter deltas, handle reset/rollover. Missing target excluded from model metrics. Demand uses bill window. | Restricted operational, load and M&V |
+| temp_c, humidity_pct, forecast_issued_at | numeric, timestamp | Weather station, archive or simulator | Plausible bounds and issue time. Missing flag or baseline. | Public or simulated, weather features |
+| fixed_load_kw, controllable, min_on/off, ready_by | numeric, bool, slots, timestamp | Facilities policy registry | Unknown or unapproved asset in fixed service. Version and review minimums. | Restricted operational, constraints |
+| tariff_id, rate, demand_window | ID, INR/kWh, minutes | Authorized bill/order or explicit scenario | Unknown rate yields kWh only. Verify demand charges, phase and thresholds. | Restricted, impacts |
+| source_kind, input_version, quality_reason | enum, ID, enum | Every input | observed, rated, simulated or assumed. Missing provenance quarantines. | Internal, explainability |
+
+## Future simulation design
+
+Generate day types and timetables, latent actual room use, weather, equipment standby/active modes, schedules and late overrides. Include exam weeks, holidays, cancellation, sporadic help sessions, sensor lag, drift, dropout, meter resets and unavoidable base load. Seek credible nameplate and plug-load envelopes from published models and lab operators. For slot length Δ hours, meter energy is Δ times the sum of fixed, enabled-device and weather-sensitive kW, plus bounded error. Use a different residual/occupancy process for held-out tests to avoid reproducing model assumptions. Couple thermal sections to published physical models only for sensitivity. Keep latent truth inaccessible until scoring.
+
+## Draft data request for facilities review
+
+“Could we arrange a read-only, approved export for an agreed teaching-lab pilot? We seek 12 weeks of 15-minute electricity for the known meter, anonymized room bookings and revisions, aggregate occupancy where approved, equipment group ratings and states, approved minimum service, and a redacted tariff category and bill. We will record access, source and retention, and share aggregate results with the site owner. We do not need student rosters, Wi-Fi identities, credentials, or direct BMS access. Please identify the data owner and any access or publication conditions.” This is a draft. No outreach has occurred.
+
+**Gate:** Within one working day of implementation approval, establish permissions and inspect one representative sample. If absent or incompatible, use external meter forecasting and separately labeled simulation. [Benchmark plan](../evaluation/BENCHMARK_PLAN.md)

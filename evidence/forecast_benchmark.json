@@ -1,0 +1,281 @@
+{
+  "dataset": "DOE BuildingsBench v2.0.0, BDG-2 Bear 2016",
+  "source_type": "Cleaned observed public education-building meters",
+  "source_url": "https://oedi-data-lake.s3.us-west-2.amazonaws.com/buildings-bench/v2.0.0/BuildingsBench/BDG-2/Bear_clean%3D2016.csv",
+  "source_sha256": "b67d16a8ccdccc13aabf8228dd2b1b96b8fdbda75c2933646f68de12c04c160a",
+  "attribution": "Building Data Genome 2 authors and DOE BuildingsBench",
+  "upstream_license": "CC BY-SA 4.0",
+  "native_step_minutes": 60,
+  "target_unit": "kWh per interval",
+  "timezone": "Source-native timestamp grid, no inferred local or UTC mapping",
+  "held_out_scope": "Public forecasting only. Campus policy evaluation is separate.",
+  "meters": [
+    "Bear_education_Lidia",
+    "Bear_education_Lewis",
+    "Bear_education_Darrell"
+  ],
+  "chronological_target_windows": {
+    "train": {
+      "start": "2016-06-06",
+      "end_exclusive": "2016-08-01",
+      "origins_per_meter": 56
+    },
+    "validation": {
+      "start": "2016-08-02",
+      "end_exclusive": "2016-08-16",
+      "origins_per_meter": 14
+    },
+    "test": {
+      "start": "2016-08-17",
+      "end_exclusive": "2016-08-31",
+      "origins_per_meter": 14
+    }
+  },
+  "features": "Direct 24-step horizon, target calendar, prior-day and weekly history, trailing day mean, last completed reading, and prior-weeks median",
+  "as_of_policy": "Issue at source-grid midnight. Use only completed earlier intervals. No public weather or campus timetable.",
+  "versions": {
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit_learn": "1.10.0",
+    "lightgbm": "4.7.0"
+  },
+  "metrics": {
+    "mae_kwh": "Mean absolute error across hourly targets",
+    "rmse_kwh": "Root mean squared error across hourly targets",
+    "wape_percent": "100 times sum absolute error divided by sum observed magnitude"
+  },
+  "values_per_model_per_meter_test": 336,
+  "pooled": {
+    "validation": {
+      "Previous day": {
+        "mae_kwh": 6.860106,
+        "rmse_kwh": 14.952039,
+        "wape_percent": 24.8571
+      },
+      "Seasonal naive": {
+        "mae_kwh": 2.014469,
+        "rmse_kwh": 3.781,
+        "wape_percent": 7.2993
+      },
+      "Seasonal median": {
+        "mae_kwh": 1.83977,
+        "rmse_kwh": 3.169773,
+        "wape_percent": 6.6663
+      },
+      "Ridge": {
+        "mae_kwh": 2.627866,
+        "rmse_kwh": 4.022472,
+        "wape_percent": 9.5219
+      },
+      "LightGBM": {
+        "mae_kwh": 2.105736,
+        "rmse_kwh": 4.112983,
+        "wape_percent": 7.63
+      }
+    },
+    "test": {
+      "Previous day": {
+        "mae_kwh": 5.195357,
+        "rmse_kwh": 12.007978,
+        "wape_percent": 21.5729
+      },
+      "Seasonal naive": {
+        "mae_kwh": 3.864615,
+        "rmse_kwh": 7.557139,
+        "wape_percent": 16.0472
+      },
+      "Seasonal median": {
+        "mae_kwh": 6.17092,
+        "rmse_kwh": 10.001225,
+        "wape_percent": 25.6238
+      },
+      "Ridge": {
+        "mae_kwh": 5.628789,
+        "rmse_kwh": 8.280967,
+        "wape_percent": 23.3727
+      },
+      "LightGBM": {
+        "mae_kwh": 4.563585,
+        "rmse_kwh": 7.967953,
+        "wape_percent": 18.9496
+      }
+    }
+  },
+  "by_meter": {
+    "Bear_education_Lidia": {
+      "validation": {
+        "Previous day": {
+          "mae_kwh": 2.320965,
+          "rmse_kwh": 3.948853,
+          "wape_percent": 19.9072
+        },
+        "Seasonal naive": {
+          "mae_kwh": 1.302807,
+          "rmse_kwh": 1.875166,
+          "wape_percent": 11.1743
+        },
+        "Seasonal median": {
+          "mae_kwh": 1.580911,
+          "rmse_kwh": 2.411294,
+          "wape_percent": 13.5597
+        },
+        "Ridge": {
+          "mae_kwh": 1.632748,
+          "rmse_kwh": 2.338928,
+          "wape_percent": 14.0043
+        },
+        "LightGBM": {
+          "mae_kwh": 1.482003,
+          "rmse_kwh": 2.222019,
+          "wape_percent": 12.7113
+        }
+      },
+      "test": {
+        "Previous day": {
+          "mae_kwh": 2.55541,
+          "rmse_kwh": 4.650349,
+          "wape_percent": 20.6792
+        },
+        "Seasonal naive": {
+          "mae_kwh": 1.902646,
+          "rmse_kwh": 2.913432,
+          "wape_percent": 15.3968
+        },
+        "Seasonal median": {
+          "mae_kwh": 1.71368,
+          "rmse_kwh": 2.655383,
+          "wape_percent": 13.8677
+        },
+        "Ridge": {
+          "mae_kwh": 1.806929,
+          "rmse_kwh": 2.780358,
+          "wape_percent": 14.6223
+        },
+        "LightGBM": {
+          "mae_kwh": 2.202626,
+          "rmse_kwh": 3.389366,
+          "wape_percent": 17.8244
+        }
+      },
+      "reference_selected_on_validation": "Seasonal naive",
+      "test_mae_improvement_vs_selected_reference_percent": -15.766
+    },
+    "Bear_education_Lewis": {
+      "validation": {
+        "Previous day": {
+          "mae_kwh": 3.79747,
+          "rmse_kwh": 7.280774,
+          "wape_percent": 18.3856
+        },
+        "Seasonal naive": {
+          "mae_kwh": 1.846301,
+          "rmse_kwh": 2.401606,
+          "wape_percent": 8.9389
+        },
+        "Seasonal median": {
+          "mae_kwh": 1.869698,
+          "rmse_kwh": 2.385946,
+          "wape_percent": 9.0522
+        },
+        "Ridge": {
+          "mae_kwh": 2.003813,
+          "rmse_kwh": 2.542019,
+          "wape_percent": 9.7016
+        },
+        "LightGBM": {
+          "mae_kwh": 1.274493,
+          "rmse_kwh": 1.801669,
+          "wape_percent": 6.1705
+        }
+      },
+      "test": {
+        "Previous day": {
+          "mae_kwh": 3.576847,
+          "rmse_kwh": 7.190084,
+          "wape_percent": 14.947
+        },
+        "Seasonal naive": {
+          "mae_kwh": 2.243751,
+          "rmse_kwh": 2.717879,
+          "wape_percent": 9.3762
+        },
+        "Seasonal median": {
+          "mae_kwh": 3.386113,
+          "rmse_kwh": 3.976274,
+          "wape_percent": 14.15
+        },
+        "Ridge": {
+          "mae_kwh": 3.553691,
+          "rmse_kwh": 4.176708,
+          "wape_percent": 14.8503
+        },
+        "LightGBM": {
+          "mae_kwh": 2.582388,
+          "rmse_kwh": 3.247649,
+          "wape_percent": 10.7913
+        }
+      },
+      "reference_selected_on_validation": "Seasonal naive",
+      "test_mae_improvement_vs_selected_reference_percent": -15.092
+    },
+    "Bear_education_Darrell": {
+      "validation": {
+        "Previous day": {
+          "mae_kwh": 14.461883,
+          "rmse_kwh": 24.537467,
+          "wape_percent": 28.6482
+        },
+        "Seasonal naive": {
+          "mae_kwh": 2.894299,
+          "rmse_kwh": 5.796889,
+          "wape_percent": 5.7334
+        },
+        "Seasonal median": {
+          "mae_kwh": 2.068701,
+          "rmse_kwh": 4.316862,
+          "wape_percent": 4.098
+        },
+        "Ridge": {
+          "mae_kwh": 4.247036,
+          "rmse_kwh": 6.050488,
+          "wape_percent": 8.4131
+        },
+        "LightGBM": {
+          "mae_kwh": 3.560712,
+          "rmse_kwh": 6.524301,
+          "wape_percent": 7.0536
+        }
+      },
+      "test": {
+        "Previous day": {
+          "mae_kwh": 9.453814,
+          "rmse_kwh": 18.953932,
+          "wape_percent": 26.2893
+        },
+        "Seasonal naive": {
+          "mae_kwh": 7.447449,
+          "rmse_kwh": 12.468204,
+          "wape_percent": 20.71
+        },
+        "Seasonal median": {
+          "mae_kwh": 13.412965,
+          "rmse_kwh": 16.649675,
+          "wape_percent": 37.299
+        },
+        "Ridge": {
+          "mae_kwh": 11.525748,
+          "rmse_kwh": 13.436813,
+          "wape_percent": 32.051
+        },
+        "LightGBM": {
+          "mae_kwh": 8.905742,
+          "rmse_kwh": 12.978051,
+          "wape_percent": 24.7652
+        }
+      },
+      "reference_selected_on_validation": "Seasonal median",
+      "test_mae_improvement_vs_selected_reference_percent": 33.603
+    }
+  },
+  "reproduce": "python -m labshift.forecast_bench --csv /path/to/Bear_clean_2016.csv --output evidence/forecast_benchmark.json"
+}

@@ -1,0 +1,221 @@
+LABSHIFT ENERGY
+BlackSwan · Code Red ’26 · Unisys Track 05 · PS09
+Sustainable Smart Campus Operations
+
+CANONICAL SOURCE FOR THE JUDGE VIDEO
+
+Version 1 · 2 December 2026
+
+LabShift Energy helps campus facilities teams forecast electricity use, find an eligible standby window, compare operating plans, and review the evidence before deciding. The design goal is lower idle equipment use with class readiness and essential services protected.
+
+Use the finished six-slide pitch deck for visual reference, this source for the long-form project explanation, and the official PS09 brief for challenge wording. The design includes the what-if review, structured recommendation and shared input adapter ideas explored in the earlier EcoCampus AI research. LabShift Energy is the product name throughout the video. BlackSwan is the team name. Use role labels for people.
+
+EVIDENCE STATUS
+
+• Organizer fact. PS09 calls for analysis of occupancy, timetable schedules, equipment utilization, weather, and simulated or actual electricity consumption. It asks teams to identify and predict waste, recommend and optimize actions while protecting students and faculty, and demonstrate forecasting, optimization and a dashboard.
+• Completed. BlackSwan has scoped the product, researched alternatives and data sources, designed the technical and evaluation workflow, and produced the six-slide pitch deck.
+• Illustrative. Teaching Lab A, its event times, the energy states, the recommendation interfaces and the changed-booking case are a worked hypothetical replay. The arithmetic is explicit. The interface visuals are conceptual.
+• Proposed. Data ingestion, LightGBM, CP-SAT, validator, review interface, benchmark, read-only hardware adapter and supervised pilot are implementation plans. Site data access, hardware, benchmark results and field savings are unconfirmed in this source. Any footage supplied later needs its actual build and dataset provenance.
+• Future claims. Site savings, comfort, installed equipment, forecast accuracy, safety performance, operator time and commercial adoption each need separate evidence. Keep numbers scoped and labeled at the point of display.
+
+PS09 publishes six judging weights: problem understanding 15%, innovation 20%, technical implementation 25%, business/user impact 20%, responsible AI/security/privacy 10%, and demo/scalability 10%. Use them to allocate attention to evidence. Whether Round 1 screening uses the same weights is unconfirmed.
+
+THE EPISODE EVERY SCENE USES
+
+Times are local IST. The lab name is hypothetical. The two outcomes branch from the same case before any advisory is approved.
+
+Time        State and consequence
+13:20       The 14:00–15:00 booking is cancelled. The existing equipment schedule would still keep the eligible workstation group active.
+13:25       A conditional standby proposal appears for review. The signed-off asset policy, fresh vacancy evidence, absence of conflicting workload and service constraints have to support release.
+14:00–15:00 In the cancellation branch, eligible workstations may go from active to standby for one hour after a vacancy and policy recheck at the start of the window.
+15:00–15:30 Both cancellation-branch plans retain the same 30 minutes of preparation. The next scheduled class starts at 15:30. Network, ventilation, required lighting and other essential services are protected and outside this workstation calculation.
+13:28       In the separate what-if branch, a replacement booking arrives before approval and restores the 14:00 class. Its preparation starts at 13:30. Refresh inputs, expire the old proposal, recompute and display HOLD. Withdraw the standby window. Eligible savings in this replay are 0.0 kWh.
+
+The 90-minute calculation for the cancellation branch
+• Current plan: 2.4 kW × 1.5 h = 3.6 kWh.
+• Proposed plan: 0.4 kW × 1 h + 2.4 kW × 0.5 h = 1.6 kWh.
+• Modeled difference: 2.0 kWh, for the eligible workstation group only.
+• Six 15-minute slots. Active uses 0.60 kWh per slot. Standby uses 0.10 kWh. Baseline is six active slots. Alternative is four standby slots plus two active slots.
+• Power states are assumed stable. The simple calculation excludes startup transients. Future measurement accounts for startup, rebound and deferred work. The chart uses a shared 0–4 kWh scale and prominently carries “Illustrative scenario · eligible workstations · 90 minutes.”
+• “Review advisory” is a human review state. The design logs a decision and may export approved advice into an authorized manual workflow. Device switching remains in existing facility procedures.
+
+REFERENCE NARRATION AND STORYBOARD
+
+Use one calm narrator in clear English. The master pacing below targets about 10–12 minutes for a detailed explainer, depending on delivery and scene holds. Timings are editorial targets. If the generated format compresses, preserve the complete cancellation-to-hold sequence, the paired math and the evidence boundary. The paragraphs under “Say” are the reference script. The visuals identify the on-screen argument for each scene.
+
+01  The operating decision  |  0:00–0:40
+
+Say
+“The two p.m. lab is cancelled. The room may be empty, but the equipment schedule still expects the workstations to be active. Can facilities put any of them on standby before the next class? If nobody can check the booking, occupancy and equipment policy together, the simplest response is to leave everything running. BlackSwan designed LabShift Energy around that decision for Code Red ’26, Unisys Track 05, problem statement nine. We’ll follow one lab from a cancelled booking to a conditional plan, then see what happens when a replacement booking comes in.”
+
+Show
+Title “LabShift Energy” and small event credit. A simple lab schematic, a crossed-out booking block and an unchanged “Active” workstation run. End on “Which equipment can safely go to standby?” Use the lab artwork to orient the viewer briefly, then move to the diagram.
+
+02  Who has to make the call  |  0:40–1:25
+
+Say
+“The facilities manager owns this decision. The lab coordinator knows about late sessions, preparation and access. Maintenance staff know which equipment can safely change state. A timetable shows what was booked. A meter shows what a boundary consumed. Neither tells the manager by itself which load can change. Teachers and students need the lab available and ready, so an idle-looking period is only a candidate. We start with one teaching-lab cluster because its bookings and service windows are explicit and its eligible equipment can be mapped with staff.”
+
+Show
+Three role labels beside a small timetable, meter and equipment inventory, with one operator decision at the center. Caption “Protect bookings, preparation and essential services.” Do not present a photographed or named campus lab as the source of the case.
+
+03  The first decision preview  |  1:25–2:22
+
+Say
+“At 13:20, Teaching Lab A’s 14:00 session is cancelled. Five minutes later the manager sees a conditional proposal for eligible workstations. Compare the rows on one time axis. The current plan stays active from 14:00 to 15:00. The proposed plan uses standby for those same 60 minutes. Both reserve 15:00 to 15:30 for preparation for the next class. The network, required lighting and ventilation sit outside the proposed change. The review card shows the action, evidence, protected services and expiry. The room must still be confirmed vacant when the window starts. A booking cancellation alone cannot clear it.”
+
+Show
+Use deck slide 2 as the reference. One timeline from 14:00 to 15:30. Gray current row, teal outline for proposed standby, identical preparation blocks. Draw the recommendation card next to the rows. Caption “Conceptual preview · illustrative scenario.” Hold long enough to read both rows.
+
+04  How five feeds become a decision snapshot  |  2:22–3:25
+
+Say
+“The proposed pipeline aligns five inputs. The timetable supplies bookings and revisions. Aggregate occupancy supplies evidence of current room use. Equipment states and the asset registry say what can change. Interval electricity supplies the measured or simulated energy boundary. Weather provides context for the load forecast. Adapters keep the original meter resolution, units, source and timestamps. The app checks those records and freezes the versions it knew at decision time. Missing, stale and measured-zero readings are distinct. If the site cannot link a meter to the right equipment, the system can show a data-quality issue. It cannot attribute that meter’s change to this workstation group.”
+
+Show
+Five input cards converge into “Validate & align” then “Decision snapshot · known at 13:25.” Annotate input badges “Measured,” “Rated,” “Assumed” and “Simulated” where applicable. For a degraded example, show an unresolved meter mapping routing to Hold or “Insufficient evidence.”
+
+05  Forecast electricity and identify a candidate  |  3:25–4:31
+
+Say
+“The proposed model forecasts electricity under the current operating plan for the next 24 hours. At 15-minute resolution that’s 96 predictions. A seasonal baseline uses the same slot last week or a median from comparable days. A regularized linear model is another benchmark. Quantile LightGBM can use historical readings, calendar signals, weather forecasts available at the time and the known equipment plan. Its lower, median and upper estimates provide a planning range that must be calibrated on later data. If a simple forecast performs better, we use it. The key classification is whether high expected use is avoidable. An unexplained meter reading is an anomaly. A candidate needs mapped equipment, evidence of a safe window and a feasible alternative.”
+
+Show
+A schematic load trace with a muted uncertainty band, labeled “Forecast illustration.” Zoom to the candidate window beside separate status labels “Candidate,” “Anomaly,” “Protected,” and “Unknown.” Represent expected load, equipment attribution and service eligibility as separate checks. Avoid arbitrary scores or a fabricated forecast chart presented as a run.
+
+06  Solve for a feasible plan  |  4:31–5:38
+
+Say
+“OR-Tools CP-SAT is the proposed scheduler. For each eligible equipment group and slot, it chooses active or approved standby. An authorized flexible task can also have a choice of start time. The solver can reduce modeled energy only inside the feasible set. A booked class, preparation interval, observed occupancy, protected equipment, required background job or manual override can lock a group or window. Minimum on and off times and startup energy also matter. A separate validator checks the proposed plan against the same snapshot and site policy. A timed-out run can offer a validated beneficial feasible answer within budget. If there’s no such plan, the system holds and explains why.”
+
+Show
+Timeline strips with protected windows locked before any teal standby slots appear. Build “Compare feasible plans” → “Independent validator” → “Review or Hold.” Optional small subtitle “Minimize kWh subject to hard service constraints.” Keep detailed equations in engineering notes and show one binary state diagram.
+
+07  Put the energy numbers on screen  |  5:38–6:25
+
+Say
+“Here is the arithmetic for the eligible workstation group. The current plan assumes 2.4 kilowatts for one and a half hours, or 3.6 kilowatt-hours. The proposal assumes 0.4 kilowatts for one hour in standby, followed by 2.4 kilowatts for the same half-hour of preparation. That adds up to 1.6 kilowatt-hours. The modeled difference is 2.0 kilowatt-hours over 90 minutes. These are assumed draw values. A pilot would measure the actual states, account for transitions and check whether the eligible action happened.”
+
+Show
+One synchronized timeline and two horizontal bars on the same scale. Current 3.6 above proposed 1.6. Build the multiplication before highlighting 2.0 kWh. Keep “Illustrative scenario” visible beside all three values. No whole-campus graphic during the comparison.
+
+08  The replacement booking  |  6:25–7:36
+
+Say
+“Now rewind to 13:28, before approval. A replacement booking restores the 14:00 class, so its preparation starts at 13:30. LabShift’s design expires the old proposal as soon as the event changes its inputs. The scheduler and validator see the new booking and protected preparation. The proposed standby window disappears. The dashboard says Hold, gives the reason and records zero eligible savings for this replay. An operator who tries to confirm the old recommendation gets a stale conflict. The new plan and decision history remain visible. In this case, keeping the class ready means passing up the 2.0 kilowatt-hour opportunity.”
+
+Show
+Split screen “Cancellation confirmed” and “14:00 class restored.” Animate revision → invalidate → recheck → amber “HOLD · Standby window withdrawn.” Mark 13:30 preparation and 14:00 class on the replacement lane. Then reveal “0.0 kWh eligible savings in this replay.” Show a compact conceptual audit event with timestamp, reason, proposal and policy versions. Reserve several seconds for viewers to compare both outcomes.
+
+09  Reliability, operators and responsible AI  |  7:36–8:29
+
+Say
+“The operator has a queue, a plan comparison, a source-health view and a decision history. They see why an action is eligible, what would invalidate it and what they can do next. Occupancy is aggregate. The design uses no student names, facial recognition or device identifiers. Stale, contradictory or unknown room signals keep the affected service protected. Approval checks the current version and service rules again in one transaction, so a retry cannot duplicate the decision and a conflicting update rejects the old request. Permissions are site scoped. Existing campus procedures retain control over equipment.”
+
+Show
+Three short, distinct close-ups: “Unknown occupancy → Hold,” “Operator confirms current version,” and “Audit trail records who, when and why.” Use text plus color, keyboard focus and a simple accessible table alternative. Mark every planned screen “Conceptual preview.”
+
+10  How BlackSwan would test it  |  8:29–9:49
+
+Say
+“We would test three kinds of evidence separately. First, public meter and weather data test load forecasting at the meter’s native resolution. Models see the same information available at each past forecast origin. Second, matched simulated episodes test decisions. A fixed operating plan, a timetable rule, an occupancy rule and the optimizer face the same events and protections. We score forecast error and coverage, candidate precision and recall, paired energy, safe holds, service violations and runtime. We replay a late booking, unexpected occupancy, a sensor dropout, an override and cases with no waste. Third, an authorized campus pilot would verify the meter boundary, what action actually happened and whether service stayed within agreed limits. Each phase answers a different question.”
+
+Show
+Three labeled evidence lanes: “External meter forecast,” “Simulated decision replay,” “Future site pilot.” Under each, show one representative metric or observation. Put internal targets in a separate “Planned acceptance tests” view if time allows. Judge-visible benchmark values remain blank until a run exists.
+
+11  Pilot, differentiation and expansion  |  9:49–10:55
+
+Say
+“Modern building management systems already offer analytics and advanced controls. Our hypothesis is that a smaller, timetable-aware review workflow can help engineering colleges with mixed equipment and partial data. Start with a facilities team and two to four approved labs on one agreed meter boundary. First map the loads and run a shadow pilot that only observes. Then, if the site approves, supervise a small intervention and measure the energy, preparation, operator effort and exceptions. A paid fixed-scope pilot and later per-building license are business hypotheses. The path to a second building depends on how repeatably the team can map the inputs and reproduce the checks. After-hours lighting and fans are a later use case with their own service policy.”
+
+Show
+“Map → Shadow → Supervise → Verify.” Put “Buyer: campus facilities leadership” beside “Operators: facilities manager and lab coordinator.” Show pilot cost drivers as mapping, verification and support. Keep any expansion visual to one additional building or a classroom.
+
+12  Leave the judge with two observable outcomes  |  10:55–11:24
+
+Say
+“In the cancellation case, the plan proposes one hour of standby and keeps the next class’s preparation. When the booking returns, the same rules withdraw the plan and record Hold. The next proof point for BlackSwan is a reproducible run of both decisions, followed by an approved meter-boundary pilot. LabShift Energy aims to cut idle lab load while protecting class readiness.”
+
+Show
+The two cases side by side with 2.0 kWh modeled difference and 0.0 kWh eligible savings in the what-if replay. End card “LabShift Energy · BlackSwan · Unisys Track 05 · PS09.” Keep source credits brief, legible and scoped. No personal contacts.
+
+ENGINEERING AND JUDGE REFERENCE
+
+Data contracts and integration
+
+• Start software-only with versioned CSV adapters and local replay. Proposed build uses Python, pandas or Polars, Parquet for data, SQLite WAL for decision and provenance records, LightGBM and scikit-learn for forecasts/reference models, OR-Tools CP-SAT for plans, FastAPI for services and Jinja/HTMX for a lean operator view. Streamlit is a single-laptop fallback. One bounded worker, immutable run manifests and local files let the replay run without live services.
+• Site → Building → Room → AssetGroup. Every MeterAssetMapping defines scope, resolution and source. Inputs record site, interval start/end, recorded time, known-at time, source kind, version and quality. Preserve native time and timezone for reconciliation, use UTC internally, display IST for the scenario. Distinguish interval kWh, observed kW and cumulative counters. Check resets, time drift, conflicting revisions, duplicate records, missing intervals and cross-site joins.
+• Ingestion can dry-run a batch, report accepted/rejected rows and quarantine invalid records. Snapshots bind source cutoffs and a versioned policy. Record ForecastRun, Plan, Recommendation and DecisionEvent. Maintain a distinct MeasurementWindow for follow-up. Approve/decline takes recommendation and policy version, reason and idempotency token. A stale version returns a conflict with the reason and next safe action.
+• Biggest dependency: a trustworthy meter-to-asset boundary and timely booking revisions. An approved site lane would start with one cluster and about 12 weeks of 15-minute readings and revisions if available, plus equipment inventory and service rules. A monthly bill can support reconciliation and tariff checks, with no event-level truth. Any optional read-only plug meter or sensor adapter follows the same normalized schema, commissioning and permission gates. The core replay remains software-only.
+
+Forecast and explainable candidate detection
+
+• Predict current-policy kWh per slot. Use prior readings and past-only rolling features, calendar, booking revision as known at issue time, weather forecast vintage and equipment plan. Use target-native granularity. Actual future weather, future measured occupancy and post-issue schedule revisions cannot appear as input to an earlier forecast. Weather reanalysis can be environment truth in a replay. Use an archived forecast, a declared surrogate, or omit the input in fair evaluation.
+• Train Q10, Q50 and Q90 and calibrate the planning interval on a chronological slice. Track range coverage, crossing, drift and missingness. Compare seasonal naive, comparable time/day median and a regularized weather/calendar model before deciding whether to use trees. Use rolling origins with a 2–4 week terminal holdout where feasible. Prevent forecast horizons from crossing split boundaries. Use a labeled seasonal fallback if warranted and abstain if no valid estimate is available. Service protection is independent of the model and its uncertainty.
+• A high residual is an unexplained anomaly. Actionable waste needs supported attribution and a permitted service-equivalent alternative. Compute signed energy difference jointly over disjoint equipment and time. If the group cannot be mapped, publish “Insufficient evidence.” Keep forecast uncertainty, source quality and safe-action eligibility distinct. Track expected benefit and expiry in the recommendation with typed reasons and source timestamps.
+
+Optimization and operational boundaries
+
+• For eligible group g in slot t, x(g,t) is 1 for active and 0 for allowed standby. Simple group slot energy is slot hours × [standby kW + x × (active kW − standby kW)]. Use integer Wh coefficients for CP-SAT and revalidate display units. Add startup energy, fixed load and incremental job energy in the real formulation. Flexible jobs carry a valid start range, duration, dependency, capacity and deadline. Account for prior state and horizon tail.
+• Reconcile the aggregate baseline with mapped asset groups before substituting a plan. Remove the current modeled group contributions from the aggregate exactly once, then add the alternative contributions exactly once. Hold on inconsistent mapping or implausible residual. Feasibility is prior to minimization. Minimize energy, or use a verified tariff and appropriate demand metric if the scope warrants it. Among equivalent solutions prefer fewer interventions and less switching.
+• Hard protections cover committed bookings, confirmed or uncertain occupied periods, readiness, essential services, authorized accessibility floors, safe timing, maintenance, required jobs and manual overrides. Keep servers, UPS, emergency lighting, refrigeration, safety and other critical or unmapped equipment protected. The independent checker tests these conditions again with current versions before approval. If no qualifying plan exists, keep the valid current policy or escalate conflict to facilities. The local demo target budgets 5 seconds for 10 groups × 96 slots. A feasible incumbent requires validation and disclosed solver status.
+• Time shifting and energy reduction are distinct. A 3 kW task run for one hour uses 3 kWh in either slot. It may change peak or time-of-day cost if the billing conditions support it. Preserve job deadlines, and count any startup or rebound in the full boundary.
+
+Workflow, privacy and operations
+
+• Main flow: inspect data health → select an upcoming episode → compare plans → inspect evidence and protections → approve advisory or decline → recheck on change → verify later. Status has text, timestamp, why, next action and expiry. Explicitly present Hold, expired and unknown. Use high contrast, icons with labels, keyboard navigation and chart/table alternatives.
+• Aggregate occupancy only. Restrict low-count histories. Viewer, operator and policy-admin roles are site scoped. Approved pilot design calls for institutional identity, encrypted transport and storage, site-approved retention and scoped read-only accounts. Current security controls are specifications. Keep secrets out of the video and use role labels in mock audits.
+• Transactional compare-and-swap checks current snapshot, proposal and policy epoch. An idempotent retry returns the prior decision. A late event invalidates stale proposal state and prompts review. Maintain append-only decision events with source versions, actor role, time, reason and outcome. Language models have no role in calculation, validation or operational control.
+
+What counts as strong evaluation
+
+• External forecast lane: Building Data Genome Project 2 and an independent HKUST meter group are candidates. Grade real historical meter data at native hourly or half-hourly intervals. Forecast validation uses rolling origins and a common cutoff. Use MAE, RMSE, WAPE when the denominator is nonzero, quantile loss and interval coverage. Internal targets include at least 10% lower MAE than the strongest simple reference and 75–90% empirical coverage for the nominal 80% planning interval. If unmet, report and use the better baseline where valid. Benchmark results are pending.
+• Simulation lane: use the same exogenous events, allowed action space and service floors for fixed schedule, timetable rule, occupancy threshold, forecast-plus-rule and forecast-plus-optimizer comparisons. Hold out scenario seeds and failure patterns. Score candidate precision, recall, lead time, false positives and abstentions. Internal testing targets are precision ≥0.85, recall ≥0.70 and median lead time ≥30 minutes on detected eligible cases. Report paired kWh, uncertainty, zero hard violations as an acceptance condition, holds, solver gap and p95 runtime. Test late booking, unexpected occupancy, failed sensor, stale data, overrides, overlapping jobs, infeasibility, no-waste and horizon edges. Run ablations by removing weather, booking, occupancy or asset signals one at a time. Reproduction manifest includes source versions, issue cutoffs, scenario IDs, seed, model, policy, code/config and baseline.
+• Authorized site lane: shadow review first. With permission and suitable measurement, compare matched or adjusted baseline and observed interval energy. Check verified equipment states, operator action, occupancy, schedule, weather and startup. Observe readiness, availability and exceptions. Perceived comfort needs user feedback and local measurements. Confirm load and meter maps before attributing changes. If the data cannot support attribution, report verification pending.
+• Product usability and scale: test two facility-role reviewers on standard review and Hold tasks, seek completion unaided within 90 seconds, record keyboard flow and readable status. Target cached view load p95 below 1 second on a stated laptop. Test one building and then ten independent building scopes before making a runtime scaling claim.
+
+Pilot and delivery gates
+
+• Initial buyer hypothesis: campus facilities leadership. Facilities manager handles advisories. Lab coordinator and maintenance verify exceptions. Adopt through an agreed scope, approved data and asset map, shadow operation, supervised authorized intervention, and a review of matched kWh, service, operator effort and integration cost. A fixed-scope pilot followed by an annual per-building license is contingent on measurable value, costs and applicable track rights.
+• Documented platforms including Siemens Building X, Schneider EcoStruxure and Johnson Controls OpenBlue already address building monitoring and optimization. Test whether timetable revisions, auditable approvals and low-integration lab onboarding make this workflow easier for this user. Key comparison is the same decision with current timetable/spreadsheet/BMS practice.
+• For economic interpretation, verify the campus tariff before converting kWh to currency. Fixed charges and demand savings need their own billing logic. Carbon is an estimated equivalent using an identified factor and boundary. Avoid extrapolating the episode to an annual number or campus-wide savings before collecting event frequency, eligibility, power and implementation costs.
+• Build sequence: lock scope and evidence rights → version imports and fixtures → ship seasonal forecast and rule baseline → connect scheduler and independent validator → integrate the queue, comparison and approval → rerun paired scenarios offline → benchmark and run usability tests → field-pilot gate. Optimize core workflow before optional read-only devices, an interactive 2D asset view or expansion. Autonomous actuation, 3D campus twin and thermal HVAC optimization are outside the initial build.
+
+ADJACENT CASES FOR A TECHNICAL APPENDIX
+
+Keep these separate from Teaching Lab A. Use them only if the longer edit benefits from showing what would transfer.
+
+• After-hours classroom. Suppose a confirmed empty 90-minute block has 0.8 kW of eligible lights/fans and 0.1 kW of fixed essential load. After cleaning releases one hour for a policy-approved off state, the illustrative totals are 1.35 kWh on the current plan versus 0.55 kWh on the alternative, a modeled 0.80 kWh difference. Emergency lighting, access, cleaning and readiness stay protected. Check rules and measurement for this equipment separately.
+• Flexible maintenance job. A 3 kW job takes one hour. In a two-slot illustration, the current slot has 10 kW of other load and the alternative has 5 kW. Switching the job can change the maximum in those two slots from 13 kW to 10 kW, while the job uses 3 kWh either way. Use this to explain why shifting a task is an energy, peak or tariff question depending on what changes. Actual peak billing requires the site tariff window and other site intervals.
+
+EVIDENCE CUES FOR THE JUDGING PANEL
+
+Problem understanding · Scenes 1–3. The source of the difficulty is an operator reconciling revised bookings with equipment policy and room evidence.
+Innovation · Scenes 3, 8 and 11. A versioned timetable-to-approval workflow adapts a decision and explains why.
+Technical implementation · Scenes 4–6 and 10. Show issue-time data, explicit forecast target, hard service constraints, the optimizer and independent validator. Current stage is design.
+Business/user impact · Scenes 7 and 11. Show the scoped arithmetic, who pays, what a pilot would measure and how an expansion decision follows.
+Responsible AI, security and privacy · Scenes 8–9. Show an expired proposal, hold reasons, aggregate occupancy, site roles and human review.
+Demo and scalability · Scenes 8, 10 and 11. Show a repeatable scenario, comparable test lanes and building-by-building onboarding gates.
+
+If an implemented demo is recorded later, use an uninterrupted capture across the key decision change. Start from a known run ID and label the source and scenario. Show the initial evidence and plan, inject the replacement booking, then show the recompute and the decision history. Keep simulated inputs labeled even when the application itself is running. A short diagram can clarify the mechanism next to the real capture.
+
+QUESTIONS THE VIDEO SHOULD ANSWER
+
+1. Who acts? A facilities manager reviewing an advisory with evidence and protected services.
+2. What is predicted? Next-day, per-interval electricity under the current plan, with a calibrated range if supported.
+3. What does the solver decide? Permitted equipment state and, where authorized, flexible task starts across time slots.
+4. Why are the two plans comparable? The same equipment scope, weather, schedule circumstances and preparation requirements within each branch.
+5. Why does a rebooking make a difference? It makes a formerly eligible window protected. The previous version expires before approval and the replacement schedule is revalidated.
+6. How does the team deal with unreliable data? Label uncertainty and freshness, preserve essential service, fall back for forecasting where justified, and withhold action when eligibility is unsupported.
+7. What will convince a skeptical judge? Reproducible runs against strong comparators, independently checked service constraints and observed pilot data for any field claim.
+
+SOURCE CREDITS AND USE
+
+• Official challenge: Code Red ’26 Unisys Track 05 PS09. https://www.codered26.xyz/tracks/track-5/problems/ps-9
+• Supplied public PS09 webpage export: objective pp. 2–3, workflow pp. 3–5, deliverables pp. 5–6, rubric pp. 6–7 and constraints pp. 8–10.
+• BlackSwan Round 1 deck and production master: case timeline, chart, terminology and visual references. Engineering files: ARCHITECTURE, DATA_STRATEGY, FORECASTING_DESIGN, OPTIMIZATION_DESIGN, SECURITY and TESTING_STRATEGY. Evaluation files: BENCHMARK_PLAN and IMPACT_MODEL. DEMO_PLAN and CLAIM_REGISTER identify approved scenario language and evidence limits.
+• Model and solver references: https://lightgbm.readthedocs.io/en/latest/Parameters.html and https://developers.google.com/optimization/cp/cp_solver/
+• External dataset candidates: https://github.com/buds-lab/building-data-genome-project-2 and https://www.nature.com/articles/s41597-024-04106-1
+• Example competitor documentation: https://docs.johnsoncontrols.com/bas/r/OpenBlue/en-US/OpenBlue-Enterprise-Manager-User-Guide/6.4/Asset-Manager/Command-and-control/Autonomous-Command-and-Control-based-on-FDD-trigger/Energy-and-Comfort-Intelligence
+
+Use approved project material in third-party tools. The separate Unisys track notice describes NDA and IP terms. Keep sponsor-only material, authentic campus traces, roster data and private implementation details out of any unapproved upload or release. The organizer brochure asks for a solution video. Confirm actual duration, acceptable format, upload location and any AI-generated media conditions in the organizer instructions before using the video as a submission.

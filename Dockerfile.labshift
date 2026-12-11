@@ -1,0 +1,15 @@
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 LABSHIFT_DB_PATH=/data/state.sqlite3 LABSHIFT_MODEL_DIR=/data/models
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system labshift && useradd --system --gid labshift labshift \
+    && install -d -o labshift -g labshift /data
+WORKDIR /app
+COPY requirements-labshift.txt ./
+RUN pip install --no-cache-dir --requirement requirements-labshift.txt
+COPY labshift ./labshift
+COPY evidence ./evidence
+RUN chown -R labshift:labshift /data
+USER labshift
+EXPOSE 8788
+CMD ["sh", "-c", "exec uvicorn labshift.app:app --host 0.0.0.0 --port ${PORT:-8788} --workers 1"]

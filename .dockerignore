@@ -1,0 +1,7 @@
+**
+!requirements-labshift.txt
+!labshift/
+!labshift/**
+!evidence/
+!evidence/*.json
+**/__pycache__/

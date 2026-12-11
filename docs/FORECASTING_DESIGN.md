@@ -1,0 +1,26 @@
+# Forecasting and wastage intelligence
+
+## Forecast target and timing
+
+Forecast the current-policy aggregate electricity in each of the next 96 15-minute slots, or the corresponding number of native slots on public data. Recompute on material schedule changes and every 15 minutes when local data supports it. Current policy is the schedule and controls that would otherwise run, including an unchanged protected baseline. In the product, estimate occupied risk per room from committed reservations, observed aggregate presence, signals and exploratory historical patterns. The safety gate separately consumes hard facts and abstains for unknowns. Probability alone does not release a room.
+
+| Model family | Evaluation and decision |
+| --- | --- |
+| Seasonal naive (same slot last week), median by day and time | Primary reference and explainable fallback. Use only prior known readings, require freshness and give empirical intervals. |
+| Regularized linear model with calendar and degree terms | Strong interpretable comparator for sparse history. Capture weather and interactions with engineered terms. |
+| Random Forest, XGBoost, CatBoost | Useful tabular challengers. Forest is simple but quantile tails need extra methodology. XGBoost and CatBoost add dependencies or tuning. Keep one challenger only if time allows. |
+| LightGBM quantile trees | Proposed primary. A compact tree model can use nonlinear calendar/weather effects and missing flags. Fit Q10, Q50, Q90 separately with horizon feature and as-of joins. Subject to baseline gate. [LightGBM quantile objective](https://lightgbm.readthedocs.io/en/latest/Parameters.html) |
+| SARIMA/Prophet | Plausible for regular single-series seasonality. More effort to express revision timing, heterogeneous signal age and nonlinear interactions. |
+| LSTM, TCN, Temporal Fusion Transformer and pretrained time-series models | Potential multi-building study. More data, compute and uncertainty about model transfer. Deferred until leakage-safe gains are demonstrated. |
+
+Inputs are lagged readings available as of issuance, past-only rolling summaries, day/hour, holidays, reservation/revision snapshot, weather forecast vintage and known equipment plan. Any future planned equipment state is the baseline known then, not measured hindsight. Store weather issue time and target interval. Persist feature and model versions. Small bounded depth/leaves/learning-rate search on chronological validation, with seed and iterations recorded. Hold out 2–4 final weeks, use at least three rolling origins where the sample permits and group by meter/location. Prevent split overlap through maximum horizon purge. Refit weekly or after reviewed drift in calibration or error. Use empirical conformal-style residual adjustments on a separate chronological calibration interval, with per-day-type slices only when sample size is defensible. Sort crossing quantiles and record empirical interval coverage. Treat ranges as empirical planning intervals. Drift and gaps can invalidate coverage.
+
+If the learned model fails the baseline or has stale critical inputs, serve a labeled seasonal/median prediction with wider empirically justified bounds and reduced actionable coverage. If no valid data, return no point forecast and keep the existing safe operating policy. Check missingness, unusual weather and out-of-distribution feature values before recommending action.
+
+## Candidate waste and savings
+
+Distinguish **necessary service**, **expected current-policy use**, **potentially avoidable use**, **unexplained anomaly**, and **insufficient evidence**. At time t within an eligible group/episode, compare current expected energy with a feasible service-equivalent alternative under matched weather and demand. Use `W = max(0, E_current − E_feasible)` only when an authorized asset-to-meter mapping and allowed intervention support attribution. A measured residual without attribution is an anomaly. For historical claims, independently label and verify observed usage and service context. Essential standby, preservation, ventilation, cleaning, maintenance, preparation, emergency rules and unscheduled occupancy are protected.
+
+On the planning display, give signed delta as well as normalized actionable savings. An illustrative engineering interval compares lower supported current power with higher plausible alternative power, retaining correlation in paired scenario replay where available. Example acceptance: two eligible consecutive slots, lower positive bound above meter resolution and a human-review threshold of 0.5 kWh per episode pending tuning. Do not sum individually clipped savings across interacting actions. Evaluate a single jointly feasible plan over disjoint asset/slot allocations and reconcile to the meter hierarchy. Track start energy and deferred loads within the full horizon plus carryover. Forecast confidence, device attribution and safe-action confidence are separate indicators.
+
+Provide reason codes, matching evidence and timestamps, expected bounds, expiry and what invalidates the proposed plan. Future verification logs actions and compares outcome to a versioned adjusted baseline with uncertainty. [Optimization](OPTIMIZATION_DESIGN.md) · [Benchmark](../evaluation/BENCHMARK_PLAN.md)

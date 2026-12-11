@@ -1,0 +1,7 @@
+.venv/
+.labshift/
+.env
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.sqlite*

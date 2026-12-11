@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- The dashboard shell and panel/status conventions are adapted from
+     MARTIAN CampusFlow prototype/static/index.html and resource-workspace.css. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f6f7f4">
+  <meta name="description" content="LabShift Energy's operator console for timetable-aware campus energy planning.">
+  <title>LabShift Energy | Operations console</title>
+  <link rel="icon" type="image/svg+xml" href="/static/mark.svg">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to operations</a>
+  <div class="app-shell">
+    <aside class="rail" aria-label="LabShift workspace">
+      <a class="identity" href="#command" aria-label="LabShift Energy command center">
+        <img src="/static/mark.svg" width="38" height="38" alt="">
+        <span><strong>LabShift</strong><small>ENERGY</small></span>
+      </a>
+      <nav class="rail-nav" aria-label="Operations workspace">
+        <a href="#command" data-view="command" aria-current="page">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/></svg>
+          <span>Command center</span>
+        </a>
+        <a href="#energy" data-view="energy">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3.5 4.5v15h17M6.5 15l4-4 3 2 6-7"/></svg>
+          <span>Energy intelligence</span>
+        </a>
+        <a href="#scenario" data-view="scenario">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3.5h6m-5 0V10l-4.7 7.1a2 2 0 0 0 1.7 3.1h10a2 2 0 0 0 1.7-3.1L14 10V3.5M7.5 15h9"/></svg>
+          <span>Scenario lab</span>
+        </a>
+        <a href="#evidence" data-view="evidence">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5.5" y="3.5" width="13" height="17" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/></svg>
+          <span>Evidence &amp; audit</span>
+        </a>
+      </nav>
+      <div class="rail-foot"><span class="rail-foot-mark" aria-hidden="true">B</span><div><strong>BlackSwan</strong><small>Code Red ’26 · PS09</small></div></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><strong id="breadcrumb">Command center</strong></div>
+        <div class="top-actions"><span class="mode"><i aria-hidden="true"></i> Simulation</span><button type="button" id="reset" class="button button-muted" disabled>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4.5 11A7.5 7.5 0 1 1 7 17.8M4.5 5.5V11H10"/></svg><span>Reset run</span></button></div>
+      </header>
+      <main class="main" id="main" tabindex="-1">
+        <div id="announcement" class="screen-reader" role="status" aria-live="polite"></div>
+        <div id="error" class="notice notice-error" role="alert" hidden></div>
+        <div id="view" aria-busy="true"><section class="panel panel-loading"><h1>Loading LabShift</h1><p>Opening the campus replay and its latest decision.</p></section></div>
+        <noscript><p class="notice notice-error">Enable JavaScript to review the campus replay.</p></noscript>
+        <footer class="site-footer"><span>LabShift Energy · Campus operations</span><span>Simulated campus activity · IST · Advisory only</span></footer>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

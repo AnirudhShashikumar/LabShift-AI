@@ -1,0 +1,27 @@
+LABSHIFT ENERGY · NOTEBOOKLM VIDEO OVERVIEW
+
+Use LabShift_Energy_NotebookLM_Source.txt as the primary source. If the finished six-slide pitch deck is available as an approved export, add it as the visual reference. Select Video Overview → Explainer → English. Paste the steering prompt below in the focus or steering field. If your interface offers Custom visual style and Review producer notes, use the separate blocks below. Aim for about 10–12 minutes for the full master. Check any organizer duration limit for the submission edit.
+
+COPY INTO THE STEERING PROMPT
+
+Create a technically rigorous, judge-facing Explainer for LabShift Energy by BlackSwan, Code Red ’26, Unisys Track 05 PS09. Use the canonical source’s storyboard and reference narration. Open immediately: “The two p.m. lab is cancelled. Which equipment can safely go to standby before the next class?” Follow Teaching Lab A throughout.
+
+Cover the facilities manager’s decision, the five input feeds and versioned snapshot, next-day current-policy kWh forecast and baseline, evidence of avoidable load, CP-SAT equipment-state choices, hard service constraints, independent validation, operator approval and audit. Show two plans on one time axis. Keep prep 15:00–15:30 in both cancellation-branch rows. Use the exact 90-minute workstation comparison: 2.4 kW × 1.5 h = 3.6 kWh versus 0.4 kW × 1 h + 2.4 kW × 0.5 h = 1.6 kWh. Keep “Illustrative scenario” visible and say “2.0 kWh modeled difference.”
+
+Make the what-if the main reveal. At 13:28, before approval, a replacement booking restores the 14:00 class and starts prep at 13:30. Show new booking → old proposal expires → recheck → amber HOLD → standby withdrawn → 0.0 kWh eligible savings in this replay. Show the reason and audit entry. Use aggregate occupancy, explain the vacancy recheck and stale-data hold, and keep all switching with existing facility procedures.
+
+Close with three separate evidence lanes: external meter forecast, labeled matched simulation against fixed, timetable and occupancy policies, and a future authorized site pilot. Explain the buyer, a two-to-four-lab shadow pilot, the differentiation hypothesis and conditions for expansion. Keep all planned targets, conceptual interfaces and hypothetical figures explicitly labeled. Use no fabricated dashboard footage, benchmark scores, field savings, roster details or claimed deployments. Prioritize the cancellation-to-Hold sequence and correct arithmetic if length is constrained.
+
+COPY INTO CUSTOM VISUAL STYLE IF AVAILABLE
+
+16:9 technical explainer with crisp editorial diagrams, large sans-serif labels and generous margins. Use charcoal #101722, white #F4F7FB, muted gray #8594A8 for the current plan, teal #67E2C1 for proposed standby and amber #FFD18C for Hold. Use text as well as color. One main exhibit per frame. Use paired timelines, zero-based horizontal energy bars, a five-input process diagram, and a paired decision card. Keep time labels and kW/kWh large and exact. Calm narration, measured transitions and enough screen time to read the comparisons. Minimal schematic lab imagery. Avoid stock green cities, glowing AI graphics, synthetic campus logos and illegible miniature interface text.
+
+REVIEW BEFORE PROCEEDING
+
+Check the producer notes for the project spelling, both branch timelines, the exact calculation, a legible hypothetical label, explicit HOLD and why it occurred. Check that the forecast and optimizer have distinct jobs, the manager acts on advice, and causal savings are reserved for an appropriately measured pilot. If a correction is needed, submit it together before final generation. Example feedback to paste follows.
+
+Keep Teaching Lab A as one illustrative case with two separate branches. Restore the exact 13:28 rebooking, 13:30 prep and 14:00 class in the Hold branch. Show cancellation-branch prep 15:00–15:30 in both options. Fix units and label 3.6 kWh, 1.6 kWh and the 2.0 kWh difference as hypothetical. Show 0.0 kWh eligible savings in the Hold replay. Use conceptual diagram labels, keep planned metrics separate from results and end with the authorized pilot and judge-verifiable next evidence.
+
+CHECK THE RENDERED VIDEO
+
+Watch it once with sound for the timeline and spoken units. Watch the two outcome frames with sound off to confirm the viewer can tell why the decision changed. Pause on the bars and verify their labels and common zero. Check that any footage and interface labels match their actual provenance. Verify the downloaded file or permitted submission link against the organizer’s upload instructions.
