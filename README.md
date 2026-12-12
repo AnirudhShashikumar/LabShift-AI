@@ -13,7 +13,7 @@ BLACKSWAN selected **Unisys Track 05, PS09 · Sustainable Smart Campus Operation
 
 ## LabShift Energy release candidate
 
-One console connects the campus timetable, lab allocation, library seats, sports inventory, parking, room observations and equipment state. Changes to scheduled use, occupancy or equipment can replan or invalidate a scoped energy advisory. BlackSwan confirmed organizer approval for the selected MARTIAN reuse scope. [Feature parity and attribution](MARTIAN_FEATURE_PARITY.md) · [Mission 06 release report and demo scripts](MISSION_06_RELEASE_REPORT.md)
+One console connects the campus timetable, lab allocation, library seats, sports inventory, parking, room observations and equipment state. Changes to scheduled use, occupancy or equipment can replan or invalidate a scoped energy advisory. BlackSwan confirmed organizer approval for the selected MARTIAN reuse scope. [Feature parity and attribution](MARTIAN_FEATURE_PARITY.md) · [Mission 07 release report](MISSION_07_RELEASE_REPORT.md) · [Judge demo scripts](presentation/DEMO_PLAN.md) · [Submission checklist](planning/COMPETITION_SUBMISSION_CHECKLIST.md)
 
 ### Start the demo
 
@@ -28,7 +28,7 @@ uv pip sync --python .venv/bin/python requirements-labshift-dev.txt
 Open [the local operations console](http://127.0.0.1:8788/), [liveness](http://127.0.0.1:8788/healthz) and [SQLite readiness](http://127.0.0.1:8788/readyz). The service initializes its database and creates the first scenario on demand. **Reset run** creates a new replay and keeps previous history. On macOS the runner looks for OpenMP in the pinned scikit-learn wheel. Energy Intelligence reports unavailable LightGBM and serves the valid seasonal fallback if the native library is missing. The local demo requires no service credentials, class recordings or prebuilt model artifacts.
 
 1. In **Campus Operations → Timetable**, cancel Teaching Lab A’s 14:00 class. The live solver produces **3.6 → 1.6 kWh** over the 90-minute window. The **2.0 kWh** difference (55.6%) applies to the eligible group. Preparation remains active.
-2. In **Command Center**, click **Confirm start-of-window vacancy** and approve the fresh advisory. Open **Campus Operations → Lab requests**. Request Lab A at 14:00–15:00 and approve that allocation. See **Hold**. Review the invalidated advisory under **Decision Center**.
+2. In **Command Center**, click **Confirm start-of-window vacancy** and approve the fresh advisory. Use **Open lab requests** on the approved advisory. Request Lab A at 14:00–15:00 and approve that allocation. See **Hold**. Review the invalidated advisory under **Decision Center**.
 3. In a fresh run, cancel, confirm vacancy and approve again. Use **Scenario Lab → Record simulated meter outcome** to exercise the readback branch. **Live Monitoring** supports individual interval reports and reports coverage. **Impact & Evidence** shows the executed benchmarks.
 4. Select **Coordinated demand** in **Scenario Lab**, start a new run and cancel the 14:00 class. In **Optimization Studio**, compare 16.500 and 9.365 modeled kWh across four controllable groups and inspect the shared circuit limit. **Impact & Evidence** includes the guarded block search tie and forecast ablation. Use **Live Monitoring** to send an aggregate count or review a permitted local recording.
 
@@ -47,6 +47,8 @@ Open [the local operations console](http://127.0.0.1:8788/), [liveness](http://1
 
 ### Runtime and controlled hosting
 
+Set `LABSHIFT_DEMO_SESSION_KEY` to a stable random secret of at least 32 bytes to enable independent browser replays. Supply exact allowed hostnames and an HTTPS reverse proxy for remote access. Keep `LABSHIFT_AUTHORIZED_OCCUPANCY_CLIP` unset in isolated mode. For a normal local screen-share, the default launcher needs no secret. [Deployment and acceptance](docs/DEPLOYMENT.md)
+
 The service was exercised in a local Debian 13 ARM64 guest using Python 3.12 and pinned Linux dependencies. The deployment runbook gives the verified digest, HTTP smoke test and isolated instance configuration. [Deployment runbook](docs/DEPLOYMENT.md)
 
 | Setting | Value or purpose |
@@ -61,9 +63,9 @@ The service was exercised in a local Debian 13 ARM64 guest using Python 3.12 and
 From the repo root, build and run the same-origin app with one worker:
 
 ```sh
-docker build -f Dockerfile.labshift -t labshift:mission06 .
+docker build -f Dockerfile.labshift -t labshift:mission07 .
 docker volume create labshift-data
-docker run --rm -p 127.0.0.1:8788:8788   --mount source=labshift-data,target=/data labshift:mission06
+docker run --rm -p 127.0.0.1:8788:8788   --mount source=labshift-data,target=/data labshift:mission07
 ```
 
 For a controlled host, mount durable storage at `/data`, ensure the container user can write there, provide the exact public hostname and secret through the platform, and terminate HTTPS through its trusted proxy. Forward the public Host and scheme. Check `/healthz`, `/readyz`, read-only loading, operator review, reset, and persistence through one restart on the destination before sharing. Use the local replay as the screen-share fallback. Native Linux and macOS loopback runs have been verified. A container-engine run and the selected HTTPS destination still require verification.

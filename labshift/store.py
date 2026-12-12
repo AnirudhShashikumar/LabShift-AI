@@ -62,6 +62,10 @@ class Store:
                 CREATE INDEX IF NOT EXISTS audit_run ON audit(run,id);
                 CREATE INDEX IF NOT EXISTS recommendation_run ON recommendations(run);
             """)
+            db.execute("BEGIN IMMEDIATE")
+            if "owner" not in {row["name"] for row in db.execute("PRAGMA table_info(runs)")}:
+                db.execute("ALTER TABLE runs ADD COLUMN owner TEXT")
+            db.execute("CREATE INDEX IF NOT EXISTS runs_owner ON runs(owner)")
 
     @staticmethod
     def _read(db, run_id):
@@ -120,11 +124,17 @@ class Store:
         if updated.rowcount != 1:
             raise CommandError(409, "The run changed. Refresh the current decision.")
 
-    def get(self, run_id=None):
+    def verify_owner(self, run_id, owner):
+        with closing(self.connection()) as db:
+            if db.execute("SELECT 1 FROM runs WHERE id=? AND owner IS ?", (run_id, owner)).fetchone() is None:
+                raise CommandError(404, "Run not found. Open or reset the scenario.")
+
+    def get(self, run_id=None, *, owner=None):
         with closing(self.connection()) as db:
             db.execute("BEGIN")
             if run_id is None:
-                row = db.execute("SELECT id FROM runs ORDER BY rowid DESC LIMIT 1").fetchone()
+                row = db.execute("SELECT id FROM runs WHERE owner IS ? ORDER BY rowid DESC LIMIT 1",
+                                 (owner,)).fetchone()
                 if row is None:
                     raise CommandError(404, "Create a scenario run to begin.")
                 run_id = row["id"]
@@ -136,14 +146,17 @@ class Store:
             records = db.execute("SELECT archive FROM recommendations WHERE run=? ORDER BY rowid", (run_id,))
             return [json.loads(row["archive"]) for row in records]
 
-    def create(self, active_w=2400, scenario="standard"):
+    def create(self, active_w=2400, scenario="standard", *, owner=None):
         snapshot = fixture(active_w, scenario)
         payload = evaluate(snapshot)
         payload["campus"] = campus_service.initial_campus()
         run_id = uuid4().hex
         with closing(self.connection()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            db.execute("INSERT INTO runs VALUES (?,?,?)", (run_id, snapshot.epoch, json.dumps(payload)))
+            if owner is not None and db.execute("SELECT count(*) FROM runs WHERE owner=?", (owner,)).fetchone()[0] >= 20:
+                raise CommandError(429, "This demo session has reached its 20-run limit.")
+            db.execute("INSERT INTO runs (id,epoch,payload,owner) VALUES (?,?,?,?)",
+                       (run_id, snapshot.epoch, json.dumps(payload), owner))
             self._append(db, run_id, payload, "Observe", "Scenario initialized", "Five versioned simulated inputs loaded.")
             self._archive(db, run_id, payload)
             self._log_evaluation(db, run_id, payload)

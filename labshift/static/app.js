@@ -312,6 +312,7 @@
       <dl class="decision-meta"><div><dt>Advisory window</dt><dd>${h(span(recommendation.start, recommendation.end))}</dd></div>
       <div><dt>Expires</dt><dd>${recommendation.expires_at ? `${h(time(recommendation.expires_at))} IST` : "—"}</dd></div></dl>
       ${review ? `<div class="button-row"><button type="button" class="button button-primary" data-decision="approve"${!eligible || unableToWrite ? " disabled" : ""}>Approve</button><button type="button" class="button" data-decision="decline"${unableToWrite ? " disabled" : ""}>Decline</button></div>` : ""}
+      ${status === "approved" ? '<div class="button-row"><a class="button button-muted" href="#campus" data-ops-link="labs">Open lab requests</a></div>' : ""}
       <p class="fine-print">${h(explanatory)}</p>
     </section>`;
   }
@@ -696,6 +697,7 @@
       </dl>
       <p class="description">${h([tariff == null ? "" : `${currency.format(tariff)} per kWh`, factor == null ? "" : `${fmt(factor, 3)} kg CO₂e per kWh`, assumptions.scope].filter(Boolean).join(" · "))}</p>
       <p class="fine-print">${h(assumptions.provenance || assumptions.tariff_source || "Illustrative assumptions.")} The estimate excludes implementation, maintenance and demand-charge costs.</p>
+      <p class="fine-print"><strong>Campus pilot.</strong> Map two to four teaching labs to an agreed meter, confirm equipment and preparation rules with facilities, and compare complete intervals under human review.</p>
     </section>`;
   }
 
@@ -887,6 +889,14 @@
     return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
 
+  async function loadConfiguration() {
+    const config = await api("/api/config");
+    operatorRequired = config.operator_required === true;
+    $("#session-status").textContent = config.demo_isolated === true
+      ? "Isolated browser session · Simulated inputs · Advisory only"
+      : "Simulated campus activity · IST · Advisory only";
+  }
+
   async function latest() {
     try {
       return await api("/api/runs/current");
@@ -895,6 +905,11 @@
       if (needsOperator()) throw new Error("Operator access is required to initialize the hosted workspace.");
       return api("/api/runs", {});
     }
+  }
+
+  async function refreshWorkspace() {
+    await loadConfiguration();
+    return latest();
   }
 
   function runRevision(result) {
@@ -942,7 +957,7 @@
       setFeedback("Submit this edit or leave the form’s section before refreshing.");
       return;
     }
-    execute(latest, {success: "Current run refreshed."});
+    execute(refreshWorkspace, {success: "Current run refreshed."});
   });
   $("#operator-access").addEventListener("click", () => {
     $("#operator-key").value = "";
@@ -1036,7 +1051,7 @@
     } else if (stillValid && button.hasAttribute("data-recompute")) {
       execute(() => api(`/api/runs/${encodeURIComponent(run.id)}/recompute`, {}), {refreshOnConflict: true});
     } else if (button.hasAttribute("data-refresh")) {
-      execute(latest);
+      execute(refreshWorkspace);
     } else if (button.hasAttribute("data-refresh-evidence")) {
       fetchEvidence();
     }
@@ -1054,14 +1069,7 @@
   });
 
   busy = false;
-  execute(async () => {
-    try {
-      operatorRequired = (await api("/api/config")).operator_required === true;
-    } catch {
-      operatorRequired = false;
-    }
-    return latest();
-  });
+  execute(refreshWorkspace);
   if (section === "evidence") fetchEvidence();
   if (section === "monitoring") fetchVision();
   window.setInterval(poll, 3000);

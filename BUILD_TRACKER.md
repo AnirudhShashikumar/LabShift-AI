@@ -1,5 +1,15 @@
 # LabShift Energy build tracker
 
+## Mission 07 release freeze
+
+| Gate | Result |
+| --- | --- |
+| Baseline and release | Based on `aa906ab`. Final local checkpoint `labshift-mission07`. User’s unrelated workspace files remain unstaged. |
+| Isolation and regression | Independent browser replay, approvals and audit. 77 tests with OpenCV on macOS and Linux ARM64. [Release evidence](evidence/release_tests_mission07.json) |
+| Browser and replay | All nine views tested at two widths. Canonical cancellation, approval, replacement and Hold repeated. Persisted history verified after restart. |
+| Demo and submission | [Judge scripts](presentation/DEMO_PLAN.md) · [Submission checklist](planning/COMPETITION_SUBMISSION_CHECKLIST.md) · [Release report](MISSION_07_RELEASE_REPORT.md) |
+| Remaining delivery | Docker-engine and destination HTTPS acceptance pending. Organizer slot, artifact requirements and submission receipt remain team-dependent. |
+
 ## Mission 06 release candidate
 
 | Gate | Result | Evidence |

@@ -2,11 +2,13 @@
 
 import argparse
 from datetime import datetime, timedelta
+from http.cookiejar import CookieJar, MozillaCookieJar
 import json
 import os
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPCookieProcessor, Request, build_opener
 from uuid import uuid4
 
 
@@ -16,13 +18,17 @@ def require(condition, reason):
 
 
 class DemoClient:
-    def __init__(self, base_url):
+    def __init__(self, base_url, cookie_path=None):
         self.url = base_url.rstrip("/")
         origin = urlsplit(self.url)
         self.headers = {"Origin": f"{origin.scheme}://{origin.netloc}"}
         self.operator_key = os.getenv("LABSHIFT_OPERATOR_KEY")
         if self.operator_key and origin.hostname not in {"localhost", "127.0.0.1", "::1"}:
             require(origin.scheme == "https", "Use HTTPS when sending the operator key to a remote instance.")
+        self.cookies = MozillaCookieJar(cookie_path) if cookie_path else CookieJar()
+        if cookie_path and Path(cookie_path).is_file():
+            self.cookies.load(ignore_discard=True)
+        self.opener = build_opener(HTTPCookieProcessor(self.cookies))
 
     def request(self, path, data=None, *, status=200, decode=True):
         headers = self.headers.copy()
@@ -33,7 +39,7 @@ class DemoClient:
         if data is not None and self.operator_key:
             request.add_unredirected_header("X-Operator-Key", self.operator_key)
         try:
-            response = urlopen(request, timeout=15)
+            response = self.opener.open(request, timeout=15)
         except HTTPError as error:
             response = error
         with response:
@@ -92,17 +98,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8788", help="URL of the disposable demo instance")
     parser.add_argument("--verify-existing", metavar="RUN_ID", help="Check saved history after restart without mutating it")
+    parser.add_argument("--cookie-jar", help="Private cookie file to retain the same isolated session after restart")
     args = parser.parse_args()
-    client = DemoClient(args.url)
+    client = DemoClient(args.url, args.cookie_jar)
     require(client.request("/healthz")["status"] == "ok", "Liveness probe failed.")
     require(client.request("/readyz")["storage"] == "sqlite-wal", "Storage readiness probe failed.")
     require(b"LabShift" in client.request("/", decode=False), "The operator console is missing.")
     require(b"fetch" in client.request("/static/app.js", decode=False), "The console bundle is missing.")
+    config = client.request("/api/config")
+    if args.cookie_jar:
+        client.cookies.save(ignore_discard=True)
     if args.verify_existing:
         client.verify_saved_run(args.verify_existing)
         print(json.dumps({"status": "passed", "persisted_run_id": args.verify_existing}))
     else:
-        print(json.dumps({"status": "passed", **client.run_demo()}))
+        result = client.run_demo()
+        if config.get("demo_isolated"):
+            other = DemoClient(args.url)
+            other.request("/api/config")
+            other.request(f"/api/runs/{result['saved_run_id']}/history", status=404)
+            other_run = other.request("/api/runs", {}, status=201)
+            other.change({"id": result["saved_run_id"], "epoch": 1}, "events", {"type": "cancel"}, status=404)
+            require(other_run["id"] != result["reset_run_id"], "Independent sessions shared a run.")
+            require(client.request("/api/runs/current")["id"] == result["reset_run_id"],
+                    "The other session changed the active run.")
+            result["session_isolation"] = "passed"
+        print(json.dumps({"status": "passed", **result}))
 
 
 if __name__ == "__main__":

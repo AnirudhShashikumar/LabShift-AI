@@ -12,7 +12,9 @@
 
 [Unstop cutoff](https://unstop.com/hackathons/codered26-bms-insitute-of-technology-and-management-1810268/amp) · [Rules](../references/official/rules.pdf) · [Readiness scorecard](../strategy/JUDGE_SCORECARD.md)
 
-## Round 2 · Submission by 12 December, team-reported
+## Round 2 · Team confirmation pending
+
+[Mission 07 submission checklist](COMPETITION_SUBMISSION_CHECKLIST.md) records what to verify in the team's organizer message. The organizer mirror now shows 13–14 December for Meet evaluation.
 
 - [x] Record the team's confirmed advancement and four-person PS09 context.
 - [x] Inspect the final deck exports and report, verify data and native engine feasibility, and publish the pre-build scope.

@@ -18,4 +18,6 @@
 
 | 2026-12-12 | Use chronological forecast selection and compare coordinated scheduling against a guarded block search. | The public holdouts favor different methods by metric. Equal service constraints expose the strongest rule tie and retain proof status. [Mission 06 release report](../MISSION_06_RELEASE_REPORT.md) |
 
+| 2026-12-12 | Give each independent judging browser its own replay and history under an optional synthetic hosted mode. | A signed browser session scopes all run reads and writes. Shared operator mode remains the local default. [Deployment runbook](../docs/DEPLOYMENT.md) |
+
 For each product decision, record the date, decision, rationale, and relevant evidence.

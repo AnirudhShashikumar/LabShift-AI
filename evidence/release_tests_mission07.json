@@ -1,0 +1,11 @@
+{
+  "status": "executed",
+  "executed_at": "2026-12-12T15:25:10.707809+00:00",
+  "scope": "Full local pytest suite with OpenCV and isolated-session regressions.",
+  "platform": "Darwin arm64",
+  "total": 77,
+  "passed": 77,
+  "failed": 0,
+  "skipped": 0,
+  "duration_seconds": 2.994
+}

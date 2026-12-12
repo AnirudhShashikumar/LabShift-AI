@@ -1,5 +1,9 @@
 # PS09 benchmark and validation plan
 
+## Mission 07 release evidence
+
+Mission 07 preserves both public forecast reports and the guarded-rule and CP-SAT results. The console shows the original observed-data holdouts, the synthetic equal-energy and equal-peak case, and the separate illustrative demand sensitivity. The strongest guarded rule ties 9.365 kWh and 7.260 kW in the principal case. The sensitivity improves 9.05 to 8.85 kW at equal 9.49 kWh in the stated modeled conditions. The release regression includes isolated-session tests and optional clip inference. The campus environment uses simulated data. [Mission 07 regression artifact](../evidence/release_tests_mission07.json) · [Optimization evidence](../evidence/optimization_mission06.json) · [Release report](../MISSION_07_RELEASE_REPORT.md)
+
 ## Mission 06 evaluation
 
 | Evidence | Protocol and outcome |

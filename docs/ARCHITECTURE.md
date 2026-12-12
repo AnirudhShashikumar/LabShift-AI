@@ -1,5 +1,9 @@
 # LabShift Energy architecture and interface specification
 
+## Mission 07 demo ownership
+
+In isolated hosting, the same-origin configuration response issues a signed session cookie. Every run has an immutable owner field. Current-run queries filter by owner and direct run reads, history and mutations check ownership before reaching the existing transaction and validation logic. Reset is append-only. Existing rows migrate as unowned and remain accessible from the shared local mode. The model cache and native Python worker remain shared. [Runtime and acceptance](DEPLOYMENT.md#isolated-judging-mode)
+
 ## Mission 06 decision pipeline
 
 The replay forecast selects a method using chronological simulated validation per room, then estimates an error range from a subsequent calibration window. Reconciliation replaces the model reference equipment energy once per room with the known current plan. Reconciled room demand prioritizes reviewable opportunities. In Coordinated demand, the same unreconciled room forecasts provide background for the solver by subtracting reference equipment from each room's predicted load.
