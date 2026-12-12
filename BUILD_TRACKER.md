@@ -1,5 +1,14 @@
 # LabShift Energy build tracker
 
+## Mission 08 deployment checkpoint
+
+| Gate | Result |
+| --- | --- |
+| Release protection | `labshift-mission07` remains at `f67834d`. Deployment branch `deploy/mission08`; local tag `labshift-mission08-deploy`. |
+| Native runtime | Local Caddy TLS, independent replays, 413 body cap, native Linux ARM64, SQLite restart and all 77 optional-OpenCV tests verified. [Deployment evidence](evidence/deployment_mission08.json) |
+| Competition fallback | [Verified local launch](README.md), [recording and scripts](presentation/DEMO_PLAN.md), [submission status](planning/COMPETITION_SUBMISSION_CHECKLIST.md) |
+| External acceptance | Pending authorization, approved host and hostname. Docker engine unavailable locally. [Deployment report](MISSION_08_DEPLOYMENT_REPORT.md) |
+
 ## Mission 07 release freeze
 
 | Gate | Result |

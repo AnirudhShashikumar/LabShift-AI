@@ -20,4 +20,6 @@
 
 | 2026-12-12 | Give each independent judging browser its own replay and history under an optional synthetic hosted mode. | A signed browser session scopes all run reads and writes. Shared operator mode remains the local default. [Deployment runbook](../docs/DEPLOYMENT.md) |
 
+| Mission 08 | Keep the complete application on one Linux host with persistent SQLite and a Caddy HTTPS proxy. | Verified the localhost proxy and native Linux acceptance separately. Use an authorized destination for external acceptance. [Deployment](../docs/DEPLOYMENT.md) |
+
 For each product decision, record the date, decision, rationale, and relevant evidence.
