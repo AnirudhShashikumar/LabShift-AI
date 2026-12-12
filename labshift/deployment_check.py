@@ -6,6 +6,8 @@ from http.cookiejar import CookieJar, MozillaCookieJar
 import json
 import os
 from pathlib import Path
+from statistics import median
+from time import perf_counter
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor, Request, build_opener
@@ -29,6 +31,7 @@ class DemoClient:
         if cookie_path and Path(cookie_path).is_file():
             self.cookies.load(ignore_discard=True)
         self.opener = build_opener(HTTPCookieProcessor(self.cookies))
+        self.durations = {}
 
     def request(self, path, data=None, *, status=200, decode=True):
         headers = self.headers.copy()
@@ -38,6 +41,7 @@ class DemoClient:
         request = Request(self.url + path, data=body, headers=headers)
         if data is not None and self.operator_key:
             request.add_unredirected_header("X-Operator-Key", self.operator_key)
+        started = perf_counter()
         try:
             response = self.opener.open(request, timeout=15)
         except HTTPError as error:
@@ -45,7 +49,21 @@ class DemoClient:
         with response:
             require(response.status == status,
                     f"{path} returned HTTP {response.status}. Expected {status}.")
-            return json.load(response) if decode else response.read()
+            result = json.load(response) if decode else response.read()
+        parts = path.split("/")
+        if len(parts) > 3 and parts[1:3] == ["api", "runs"]:
+            if len(parts[3]) == 32:
+                parts[3] = "{run_id}"
+        key = f"{request.get_method()} {'/'.join(parts)} [{status}]"
+        self.durations.setdefault(key, []).append((perf_counter() - started) * 1000)
+        return result
+
+    def timing_summary(self):
+        return {
+            route: {"requests": len(durations), "median_ms": round(median(durations), 2),
+                    "max_ms": round(max(durations), 2)}
+            for route, durations in self.durations.items()
+        }
 
     def change(self, run, endpoint, data, *, status=200):
         payload = {**data, "expected_epoch": run["epoch"], "key": uuid4().hex}
@@ -99,6 +117,7 @@ def main():
     parser.add_argument("--url", default="http://127.0.0.1:8788", help="URL of the disposable demo instance")
     parser.add_argument("--verify-existing", metavar="RUN_ID", help="Check saved history after restart without mutating it")
     parser.add_argument("--cookie-jar", help="Private cookie file to retain the same isolated session after restart")
+    parser.add_argument("--timings", action="store_true", help="Report end-to-end HTTP timings per route and status")
     args = parser.parse_args()
     client = DemoClient(args.url, args.cookie_jar)
     require(client.request("/healthz")["status"] == "ok", "Liveness probe failed.")
@@ -110,7 +129,7 @@ def main():
         client.cookies.save(ignore_discard=True)
     if args.verify_existing:
         client.verify_saved_run(args.verify_existing)
-        print(json.dumps({"status": "passed", "persisted_run_id": args.verify_existing}))
+        result = {"persisted_run_id": args.verify_existing}
     else:
         result = client.run_demo()
         if config.get("demo_isolated"):
@@ -123,7 +142,9 @@ def main():
             require(client.request("/api/runs/current")["id"] == result["reset_run_id"],
                     "The other session changed the active run.")
             result["session_isolation"] = "passed"
-        print(json.dumps({"status": "passed", **result}))
+    if args.timings:
+        result["http_timings"] = client.timing_summary()
+    print(json.dumps({"status": "passed", **result}))
 
 
 if __name__ == "__main__":

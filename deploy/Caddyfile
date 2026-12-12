@@ -1,0 +1,16 @@
+{$LABSHIFT_PUBLIC_ORIGIN} {
+	request_body {
+		max_size 64KiB
+	}
+	header {
+		Strict-Transport-Security "max-age=86400"
+		-Server
+	}
+	log {
+		format filter {
+			wrap json
+			request>headers>X-Operator-Key delete
+		}
+	}
+	reverse_proxy 127.0.0.1:8788
+}

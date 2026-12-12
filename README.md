@@ -13,7 +13,7 @@ BLACKSWAN selected **Unisys Track 05, PS09 · Sustainable Smart Campus Operation
 
 ## LabShift Energy release candidate
 
-One console connects the campus timetable, lab allocation, library seats, sports inventory, parking, room observations and equipment state. Changes to scheduled use, occupancy or equipment can replan or invalidate a scoped energy advisory. BlackSwan confirmed organizer approval for the selected MARTIAN reuse scope. [Feature parity and attribution](MARTIAN_FEATURE_PARITY.md) · [Mission 07 release report](MISSION_07_RELEASE_REPORT.md) · [Judge demo scripts](presentation/DEMO_PLAN.md) · [Submission checklist](planning/COMPETITION_SUBMISSION_CHECKLIST.md)
+One console connects the campus timetable, lab allocation, library seats, sports inventory, parking, room observations and equipment state. Changes to scheduled use, occupancy or equipment can replan or invalidate a scoped energy advisory. BlackSwan confirmed organizer approval for the selected MARTIAN reuse scope. [Feature parity and attribution](MARTIAN_FEATURE_PARITY.md) · [Mission 08 deployment status](MISSION_08_DEPLOYMENT_REPORT.md) · [Judge demo scripts](presentation/DEMO_PLAN.md) · [Submission checklist](planning/COMPETITION_SUBMISSION_CHECKLIST.md)
 
 ### Start the demo
 
@@ -49,7 +49,7 @@ Open [the local operations console](http://127.0.0.1:8788/), [liveness](http://1
 
 Set `LABSHIFT_DEMO_SESSION_KEY` to a stable random secret of at least 32 bytes to enable independent browser replays. Supply exact allowed hostnames and an HTTPS reverse proxy for remote access. Keep `LABSHIFT_AUTHORIZED_OCCUPANCY_CLIP` unset in isolated mode. For a normal local screen-share, the default launcher needs no secret. [Deployment and acceptance](docs/DEPLOYMENT.md)
 
-The service was exercised in a local Debian 13 ARM64 guest using Python 3.12 and pinned Linux dependencies. The deployment runbook gives the verified digest, HTTP smoke test and isolated instance configuration. [Deployment runbook](docs/DEPLOYMENT.md)
+The release was exercised on a local Debian 13 ARM64 guest with pinned Python 3.12 dependencies and through a locally trusted Caddy HTTPS proxy. A destination host approval is still required. Use the versioned Caddyfile and systemd unit to deploy the complete application. The deployment runbook gives the verified digest, HTTP smoke test and isolated instance configuration. [Deployment runbook](docs/DEPLOYMENT.md)
 
 | Setting | Value or purpose |
 | --- | --- |
@@ -63,11 +63,12 @@ The service was exercised in a local Debian 13 ARM64 guest using Python 3.12 and
 From the repo root, build and run the same-origin app with one worker:
 
 ```sh
-docker build -f Dockerfile.labshift -t labshift:mission07 .
+docker build -f Dockerfile.labshift -t labshift:mission08 .
 docker volume create labshift-data
-docker run --rm -p 127.0.0.1:8788:8788   --mount source=labshift-data,target=/data labshift:mission07
+docker run --rm -p 127.0.0.1:8788:8788 \
+  --mount source=labshift-data,target=/data labshift:mission08
 ```
 
-For a controlled host, mount durable storage at `/data`, ensure the container user can write there, provide the exact public hostname and secret through the platform, and terminate HTTPS through its trusted proxy. Forward the public Host and scheme. Check `/healthz`, `/readyz`, read-only loading, operator review, reset, and persistence through one restart on the destination before sharing. Use the local replay as the screen-share fallback. Native Linux and macOS loopback runs have been verified. A container-engine run and the selected HTTPS destination still require verification.
+For a controlled host, mount durable storage at `/data`, ensure the container user can write there, provide the exact public hostname and secret through the platform, and terminate HTTPS through its trusted proxy. Forward the public Host and scheme. Check `/healthz`, `/readyz`, read-only loading, operator review, reset, and persistence through one restart on the destination before sharing. Use the local replay as the screen-share fallback. Native Linux and macOS loopback runs have been verified. Docker-engine execution and verification on an authorized public HTTPS destination are pending.
 
 If port 8788 is in use, set `LABSHIFT_PORT=8789` and open that port. A 403 on a hosted write calls for checking the operator key and forwarded HTTPS origin. An unwritable runtime path produces a startup or readiness error. Fix that path or mount ownership before opening the console.

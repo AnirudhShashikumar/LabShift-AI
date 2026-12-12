@@ -1,61 +1,51 @@
 # LabShift Energy deployment
 
-## Mission 07 hosted architecture
+## Mission 08 deployment target
 
-Run one nonroot Python 3.12 service and SQLite WAL on persistent local disk. Serve the FastAPI frontend and API together through an HTTPS reverse proxy on the same host. Start with one worker and 1 GiB RAM for a low-traffic judge instance and measure peak usage during the destination smoke. The prior Linux guest used about 213 MiB process RSS after smoke, which excludes the OS and reverse proxy. Keep the service running during review and load a fresh synthetic run once after startup. The first forecast can build its cache from deterministic synthetic inputs. Public DOE benchmark results ship as JSON. An example recurring cost is US$6/month before tax, domain and extras for DigitalOcean's 1 GiB Basic VM, as listed on 12 December 2026. [Provider pricing](https://www.digitalocean.com/pricing/droplets)
+Run the whole FastAPI service on a single always-on Linux host with one Uvicorn worker and a persistent local SQLite WAL database. Caddy terminates HTTPS and proxies the frontend and API to loopback. The [service unit](../deploy/labshift.service), [Caddyfile](../deploy/Caddyfile) and [environment example](../deploy/demo.env.example) are versioned. Caddy 2.11.9 was tested on loopback with a temporary trusted certificate. The proxy caps request bodies at 64 KiB, emits HSTS and removes the operator key from access logs.
 
-### Native Linux setup
+| Option | Resources, storage and costs checked 12 Dec 2026 | Competition fit |
+| --- | --- | --- |
+| Existing approved Linux VM or DigitalOcean Basic Regular | Recommended capacity is 1 vCPU and 2 GiB. DigitalOcean lists that at US$12/month with 50 GiB SSD. The 1 GiB / 1 vCPU / 25 GiB option is US$6/month before domain, taxes or extras. Use the existing local disk and a stable hostname. | Best control over native libraries, logs, SQLite and uptime. Provider purchase, DNS and SSH permissions require authorization. ARM64 execution is verified. Perform the venue smoke on AMD64 before sharing an AMD64 host. [Pricing](https://www.digitalocean.com/pricing/droplets) · [VM creation](https://docs.digitalocean.com/products/droplets/how-to/create/) |
+| Render paid Docker web service | 0.5 CPU / 512 MB for US$7/month, or 1 CPU / 2 GB for US$25/month. Paid disks are US$0.25 per GB-month. The service has a managed HTTPS hostname. | Faster when DNS or VPS access is unavailable. Use one Docker service, the tagged source, and a writable disk at `/data`. Verify architecture, volume ownership, HTTPS forwarding and warm/cold memory at the destination. Prefer 2 GB until 512 MB headroom is demonstrated. [Docker pricing](https://render.com/hosting/docker) · [Disk billing](https://render.com/pricing?sid=fd383399-34c2-4faf-9a0e-f6893ade3d1a) · [Disks](https://render.com/docs/disks) · [Web services](https://render.com/docs/web-services) |
+| Render free web service | Provider describes 15 minutes of idle time before suspension and about one minute to wake, with an ephemeral filesystem and no persistent disk. | Suitable for experiments. The intended judging release uses persistent local history. [Free-instance behavior](https://render.com/docs/free) |
+| Local screen-share or recorded replay | Existing machine, no cloud fee. Independent state can use a disposable SQLite database. | Verified fallback. [Demo plan](../presentation/DEMO_PLAN.md) |
 
-Use a dedicated service user called `labshift`, an authorized checkout at `/opt/labshift`, and the approved host name in place of `demo.example.org`. On Debian install `libgomp1` and an HTTPS proxy such as Caddy. Supply Python 3.12 and `uv` in the service user's environment. Run these dependency steps as that user.
+## Primary deployment on an authorized host
 
-```sh
-cd /opt/labshift
-uv venv --python 3.12 .venv
-uv pip sync --python .venv/bin/python requirements-labshift.txt
-uv pip check --python .venv/bin/python
-```
+1. Provision the approved ARM64 or AMD64 Debian host, create the `labshift` service account, and place a clean checkout of tag `labshift-mission08-deploy` in `/opt/labshift`. Grant the service account read access to the source and the maintainer write access while installing dependencies. Keep the server running across the evaluation period. Point the approved DNS name to the reverse proxy and allow the proxy on ports 80 and 443.
+2. Install Debian `libgomp1` and Caddy 2.10 or later, using 2.11.9 to match the tested proxy. Install Python 3.12 outside the service user's home so the systemd sandbox can read the interpreter. Use the following as the account authorized to build the release.
 
-Create `/var/lib/labshift` owned by the service user and `/etc/labshift/demo.env` readable only by the service manager. Store a freshly generated signing key in that file through a secret manager or secure editor. `openssl rand -hex 32` generates a suitable value. Keep it stable over restarts. Deployment remains limited to the authorized host.
+   ```sh
+   cd /opt/labshift
+   export UV_PYTHON_INSTALL_DIR=/opt/labshift/python
+   uv python install 3.12
+   uv venv --python 3.12 .venv
+   uv pip sync --python .venv/bin/python requirements-labshift.txt
+   uv pip check --python .venv/bin/python
+   ```
 
-```dotenv
-LABSHIFT_ALLOWED_HOSTS=demo.example.org
-LABSHIFT_DEMO_SESSION_KEY=REPLACE_WITH_GENERATED_SECRET
-LABSHIFT_DB_PATH=/var/lib/labshift/state.sqlite3
-LABSHIFT_MODEL_DIR=/var/lib/labshift/models
-FORWARDED_ALLOW_IPS=127.0.0.1
-```
+3. Install the [service unit](../deploy/labshift.service) and create the environment file from the [example](../deploy/demo.env.example). Set the exact public hostname and a stable random session secret of at least 32 bytes. Use the host’s secret channel. The service manager creates the writable state directory. Keep clip and authenticated local operator settings absent on an anonymous judging deployment. Store optional restricted-rehearsal credentials in the same secret channel.
 
-```ini
-[Unit]
-Description=LabShift Energy judging demo
-After=network.target
+   ```sh
+   sudo install -d -m 0700 /etc/labshift
+   sudo install -m 0600 deploy/demo.env.example /etc/labshift/demo.env
+   sudoedit /etc/labshift/demo.env
+   sudo install -m 0644 deploy/labshift.service /etc/systemd/system/labshift.service
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now labshift
+   ```
 
-[Service]
-User=labshift
-Group=labshift
-WorkingDirectory=/opt/labshift
-EnvironmentFile=/etc/labshift/demo.env
-ExecStart=/opt/labshift/run_labshift.sh
-Restart=on-failure
+4. Install the [Caddyfile](../deploy/Caddyfile) and replace its first-line environment placeholder with the approved hostname for a standard Caddy service install. Check the existing proxy configuration before adding this site block. Validate and reload the proxy. Caddy passes the public host and scheme to the loopback server. Use `journalctl -u labshift` and `journalctl -u caddy` to inspect failures. [Caddy HTTPS reverse proxy](https://caddyserver.com/docs/quick-starts/reverse-proxy)
 
-[Install]
-WantedBy=multi-user.target
-```
+   ```sh
+   sudo caddy validate --config /etc/caddy/Caddyfile
+   sudo systemctl reload caddy
+   ```
 
-Save this unit as `/etc/systemd/system/labshift.service`. Provision DNS and expose the proxy on 80 and 443. Bind the application to loopback. Set the authorized hostname in the Caddyfile, validate its configuration and reload the service. [Caddy reverse proxy and HTTPS](https://caddyserver.com/docs/quick-starts/reverse-proxy)
+## Managed alternative configuration
 
-```caddyfile
-demo.example.org {
-    reverse_proxy 127.0.0.1:8788
-}
-```
-
-```sh
-sudo systemctl daemon-reload
-sudo systemctl enable --now labshift
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl reload caddy
-```
+Use Docker runtime, select the authorized repository/branch, set Dockerfile path to `Dockerfile.labshift`, set one instance and set the health check path to `/readyz`. Attach a writable persistent disk at `/data` and set `LABSHIFT_DB_PATH=/data/state.sqlite3`, `LABSHIFT_MODEL_DIR=/data/models`, the exact allowed host, and `LABSHIFT_DEMO_SESSION_KEY`. Use the platform-provided port. The app must receive a trusted forwarded HTTPS scheme on write requests. Establish the provider's actual proxy trust boundary before setting `FORWARDED_ALLOW_IPS`. The VPS path has a tested 64 KiB proxy cap. Apply an equivalent ingress cap and verify it on a managed target. [Render Docker runtime](https://render.com/docs/docker) · [Render web services](https://render.com/docs/web-services)
 
 ### Isolated judging mode
 
@@ -72,35 +62,35 @@ Use the actual HTTPS origin with hostname and certificate verification enabled. 
 demo_check=$(mktemp -d)
 curl --fail --silent --show-error https://demo.example.org/healthz
 curl --fail --silent --show-error https://demo.example.org/readyz
-./run_labshift.sh -m labshift.deployment_check   --url https://demo.example.org --cookie-jar "$demo_check/session.cookies"
+./run_labshift.sh -m labshift.deployment_check   --url https://demo.example.org --cookie-jar "$demo_check/session.cookies" --timings
 ```
 
-Restart the service, wait for readiness and repeat with `--verify-existing RUN_ID` and the same cookie file. Use the first command's `saved_run_id`. Verify cold first load, forecast and CP-SAT, golden cancellation and rebooking, independent reset, preserved history, mobile usability and browser console. Share the URL after those checks pass. The minimum handoff is an authorized hostname, an ARM64 or AMD64 Linux target and access via the team's credential channel. The separate localhost screen-share remains ready when the host is unavailable.
+Restart the service, wait for readiness and repeat with `--verify-existing RUN_ID` and the same cookie file. Use the first command's `saved_run_id`. Repeat from a second independent browser profile and cookie jar. Verify the nine routes, core campus forms, 96 forecast points, native CP-SAT, the 3.6 to 1.6 kWh path, independent validation, rebooking Hold, old approval rejection, reset, saved history, mobile usability, browser console and failed requests. Record cold load, warm operations and RSS on that host. Share the URL after those checks pass. The minimum handoff is an authorized hostname, an ARM64 or AMD64 Linux target and access via the team's credential channel. The separate localhost screen-share remains ready when the host is unavailable.
 
-## Verified Linux runtime
+## Verified native runtime
 
-The local Linux smoke used a Debian 13 ARM64 virtual machine on Apple silicon. The guest ran the same official Debian/Python 3.12.16 filesystem pinned in `Dockerfile.labshift`, native Linux wheels from the project lock, and Debian `libgomp1` 14.2.0-19. Package resolution and clean wheel installation also passed for Linux x86-64. Application execution was verified on ARM64.
+The local Linux smoke used a Debian 13 ARM64 virtual machine on Apple silicon. The Mission 08 loopback proxy and regression evidence is recorded in the release report. [Mission 08 report](../MISSION_08_DEPLOYMENT_REPORT.md) The guest ran the same official Debian/Python 3.12.16 filesystem pinned in `Dockerfile.labshift`, native Linux wheels from the project lock, and Debian `libgomp1` 14.2.0-19. Package resolution and clean wheel installation also passed for Linux x86-64. Application execution was verified on ARM64.
 
 The nonroot FastAPI service started, initialized SQLite WAL and served its liveness probe, readiness probe and console assets. The HTTP check exercised the 96-interval forecast, actual CP-SAT and independent validation, the 3.6 → 1.6 kWh canonical advisory, operator approval, replacement lab allocation, Hold, stale approval rejection, and reset. The invalidated advisory remained available after restarting the service against the same SQLite database. Docker daemon image execution and the external HTTPS destination remain pending.
 
-`pip check` passed. The standard Linux suite passed 73 tests with one optional clip test skipped. With OpenCV 4.13.0.92, all 74 passed. A loopback proxy simulation rejected a missing operator key and a mismatched origin, then accepted the correctly forwarded HTTPS request. In this VM, three process starts took 1.046–1.150 seconds to readiness and the worker used about 213 MiB RSS after the canonical smoke. A destination host needs its own resource measurement.
+`pip check` passed. The Mission 08 standard Linux suite passed 76 tests with one optional clip test skipped. With OpenCV installed, all 77 passed. A loopback proxy simulation rejected a missing operator key and a mismatched origin, then accepted the correctly forwarded HTTPS request. In the Mission 08 VM, five starts took 1.035–1.633 seconds to readiness and one worker sample used about 213 MiB RSS after the canonical smoke. A destination host needs its own resource measurement.
 
 ## Build and smoke a disposable container
 
 Run from the root of this repository with a Docker-compatible container runtime. The image uses a verified multi-architecture base digest, installs the pinned wheels and checks the native LightGBM and OR-Tools imports during the build. It runs as an unprivileged user.
 
 ```sh
-docker build -f Dockerfile.labshift -t labshift:mission07 .
-docker volume create labshift-m07-smoke-data
-docker run -d --name labshift-m07-smoke -p 127.0.0.1:8788:8788 \
-  --mount source=labshift-m07-smoke-data,target=/data labshift:mission07
+docker build -f Dockerfile.labshift -t labshift:mission08 .
+docker volume create labshift-m08-smoke-data
+docker run -d --name labshift-m08-smoke -p 127.0.0.1:8788:8788 \
+  --mount source=labshift-m08-smoke-data,target=/data labshift:mission08
 curl -fsS http://127.0.0.1:8788/readyz
-docker exec labshift-m07-smoke python -m labshift.deployment_check
-docker restart labshift-m07-smoke
-docker exec labshift-m07-smoke python -m labshift.deployment_check --verify-existing RUN_ID
+docker exec labshift-m08-smoke python -m labshift.deployment_check
+docker restart labshift-m08-smoke
+docker exec labshift-m08-smoke python -m labshift.deployment_check --verify-existing RUN_ID
 ```
 
-Replace `RUN_ID` with the smoke command’s `saved_run_id`. Wait for `/readyz` after each start. The smoke phase creates and resets a synthetic run, so use a disposable instance. The restart phase only reads saved history. Stop the container with `docker stop labshift-m07-smoke` after the check.
+Replace `RUN_ID` with the smoke command’s `saved_run_id`. Wait for `/readyz` after each start. The smoke phase creates and resets a synthetic run, so use a disposable instance. The restart phase only reads saved history. Stop the container with `docker stop labshift-m08-smoke` after the check.
 
 ## Shared operator mode and runtime reference
 

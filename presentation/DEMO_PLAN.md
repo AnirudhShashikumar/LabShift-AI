@@ -1,5 +1,13 @@
 # LabShift Energy judging demo
 
+## Choose a demonstration path
+
+| Path | Start state |
+| --- | --- |
+| Hosted HTTPS | Use the organizer-authorized URL after destination acceptance. Open a private browser profile for the live replay. The public URL is pending. [External acceptance](../docs/DEPLOYMENT.md#external-acceptance-after-authorization) |
+| Local screen-share | Use the same release with a new database at loopback. Keep the confirmed slide deck and benchmarks open separately. |
+| Emergency recording | Play the 54-second captioned screen recording of the running local release. The recording is silent so a presenter can narrate. [Emergency demo MP4](../../LabShift_Energy_Mission08_Demo.mp4) |
+
 ## Before the call or recording
 
 Launch the app from the release checkout. Use a temporary database for rehearsal. Open Command Center and click **Reset run**. Verify Teaching Lab A, the 14:00 class, a Hold at 13:15 IST and the 14:00–15:30 comparison. Keep the nine-view console open at desktop width. With the isolated judging host, a new private browser window starts its own replay. [Deployment](../docs/DEPLOYMENT.md)

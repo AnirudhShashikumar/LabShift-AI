@@ -1,0 +1,23 @@
+[Unit]
+Description=LabShift Energy competition demo
+After=network.target
+
+[Service]
+User=labshift
+Group=labshift
+WorkingDirectory=/opt/labshift
+EnvironmentFile=/etc/labshift/demo.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+ExecStart=/opt/labshift/.venv/bin/python -m uvicorn labshift.app:app --host 127.0.0.1 --port 8788 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header
+Restart=on-failure
+RestartSec=2
+StateDirectory=labshift
+StateDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

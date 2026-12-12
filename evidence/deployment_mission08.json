@@ -1,0 +1,179 @@
+{
+  "executed_at": "2026-12-12T18:21:49.516759+00:00",
+  "scope": "Local test only. Separate macOS HTTPS rehearsal and native Linux ARM64 restart.",
+  "local_https": {
+    "proxy": "Caddy 2.11.9",
+    "tls": "Trust chain and localhost hostname verified with explicit test CA",
+    "large_body_status": 413,
+    "cookie_not_logged": true,
+    "first_readiness_seconds": 0.294,
+    "post_smoke_worker_rss_kib": 205408,
+    "cold_http_timings": {
+      "GET /healthz [200]": {
+        "requests": 1,
+        "median_ms": 3.56,
+        "max_ms": 3.56
+      },
+      "GET /readyz [200]": {
+        "requests": 1,
+        "median_ms": 2.42,
+        "max_ms": 2.42
+      },
+      "GET / [200]": {
+        "requests": 1,
+        "median_ms": 2.53,
+        "max_ms": 2.53
+      },
+      "GET /static/app.js [200]": {
+        "requests": 1,
+        "median_ms": 2.33,
+        "max_ms": 2.33
+      },
+      "GET /api/config [200]": {
+        "requests": 1,
+        "median_ms": 1.98,
+        "max_ms": 1.98
+      },
+      "POST /api/runs [201]": {
+        "requests": 2,
+        "median_ms": 370.51,
+        "max_ms": 712.61
+      },
+      "POST /api/runs/{run_id}/operations [200]": {
+        "requests": 3,
+        "median_ms": 15.01,
+        "max_ms": 17.2
+      },
+      "POST /api/runs/{run_id}/events [200]": {
+        "requests": 1,
+        "median_ms": 16.05,
+        "max_ms": 16.05
+      },
+      "POST /api/runs/{run_id}/decisions [200]": {
+        "requests": 1,
+        "median_ms": 7.79,
+        "max_ms": 7.79
+      },
+      "POST /api/runs/{run_id}/decisions [409]": {
+        "requests": 1,
+        "median_ms": 3.6,
+        "max_ms": 3.6
+      },
+      "GET /api/runs/{run_id} [200]": {
+        "requests": 1,
+        "median_ms": 6.71,
+        "max_ms": 6.71
+      },
+      "GET /api/runs/{run_id}/history [200]": {
+        "requests": 1,
+        "median_ms": 4.33,
+        "max_ms": 4.33
+      },
+      "GET /api/runs/current [200]": {
+        "requests": 1,
+        "median_ms": 5.49,
+        "max_ms": 5.49
+      }
+    },
+    "warm_http_timings": {
+      "GET /healthz [200]": {
+        "requests": 1,
+        "median_ms": 3.4,
+        "max_ms": 3.4
+      },
+      "GET /readyz [200]": {
+        "requests": 1,
+        "median_ms": 2.43,
+        "max_ms": 2.43
+      },
+      "GET / [200]": {
+        "requests": 1,
+        "median_ms": 2.33,
+        "max_ms": 2.33
+      },
+      "GET /static/app.js [200]": {
+        "requests": 1,
+        "median_ms": 2.18,
+        "max_ms": 2.18
+      },
+      "GET /api/config [200]": {
+        "requests": 1,
+        "median_ms": 2.02,
+        "max_ms": 2.02
+      },
+      "POST /api/runs [201]": {
+        "requests": 2,
+        "median_ms": 13.31,
+        "max_ms": 13.79
+      },
+      "POST /api/runs/{run_id}/operations [200]": {
+        "requests": 3,
+        "median_ms": 15.59,
+        "max_ms": 17.41
+      },
+      "POST /api/runs/{run_id}/events [200]": {
+        "requests": 1,
+        "median_ms": 16.91,
+        "max_ms": 16.91
+      },
+      "POST /api/runs/{run_id}/decisions [200]": {
+        "requests": 1,
+        "median_ms": 7.85,
+        "max_ms": 7.85
+      },
+      "POST /api/runs/{run_id}/decisions [409]": {
+        "requests": 1,
+        "median_ms": 3.6,
+        "max_ms": 3.6
+      },
+      "GET /api/runs/{run_id} [200]": {
+        "requests": 1,
+        "median_ms": 5.97,
+        "max_ms": 5.97
+      },
+      "GET /api/runs/{run_id}/history [200]": {
+        "requests": 1,
+        "median_ms": 3.69,
+        "max_ms": 3.69
+      },
+      "GET /api/runs/current [200]": {
+        "requests": 1,
+        "median_ms": 5.47,
+        "max_ms": 5.47
+      }
+    },
+    "independent_replays_passed": 2,
+    "history_after_restart": "passed"
+  },
+  "native_linux_arm64": {
+    "python": "3.12.16",
+    "opencv_tests_passed": 77,
+    "standard_tests_passed": 76,
+    "optional_tests_skipped": 1,
+    "readiness_seconds": [
+      1.035,
+      1.14,
+      1.138,
+      1.129,
+      1.633
+    ],
+    "isolated_restart": "passed"
+  },
+  "chrome": {
+    "version": "Chrome/158.0.8127.109",
+    "view_counts_by_width": {
+      "390": 9,
+      "1366": 9
+    },
+    "unexpected_transport_failures": 0,
+    "uncaught_exceptions": 0,
+    "signature_and_stale_approval": "passed"
+  },
+  "emergency_recording": {
+    "duration_seconds": 54,
+    "source_frames": 162,
+    "sha256": "0dce3de731b4b01c46189d349370665045b6fa326b9922b4076a967d84fa1458"
+  },
+  "external_acceptance": "pending authorized hosting",
+  "docker_engine": "unavailable on host"
+}
