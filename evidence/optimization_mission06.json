@@ -1,0 +1,159 @@
+{
+  "status": "executed",
+  "executed_at": "2026-12-12T15:09:45.579609+00:00",
+  "platform": "Darwin arm64",
+  "scenario_count": 1,
+  "scope": "Synthetic two-lab demand, four controllable groups and ten 15-minute slots.",
+  "constraints": [
+    "Academic preparation and class service",
+    "Protected instrument warm-up",
+    "Minimum operating periods",
+    "At most one startup per slot"
+  ],
+  "peak_definition": "Highest combined 15-minute average kW including modeled startup and forecast background.",
+  "violation_definition": "Count of failed independent validator check categories on the final returned schedule.",
+  "rows": [
+    {
+      "policy": "Fixed current plan",
+      "status": "Current policy",
+      "baseline_kwh": 16.5,
+      "plan_kwh": 16.5,
+      "savings_kwh": 0.0,
+      "passed": true,
+      "raw_proposal_rejected": false,
+      "reason": "",
+      "duration_ms": null,
+      "feasible": true,
+      "peak_kw": 7.302,
+      "service_violations": 0,
+      "constraint_violations": 0
+    },
+    {
+      "policy": "Guarded timetable rule",
+      "status": "Validated by shared service checks",
+      "baseline_kwh": 16.5,
+      "plan_kwh": 13.31,
+      "savings_kwh": 3.19,
+      "passed": true,
+      "raw_proposal_rejected": false,
+      "reason": "",
+      "duration_ms": 0.881,
+      "feasible": true,
+      "peak_kw": 7.869,
+      "service_violations": 0,
+      "constraint_violations": 0
+    },
+    {
+      "policy": "Guarded occupancy rule",
+      "status": "Validated by shared service checks",
+      "baseline_kwh": 16.5,
+      "plan_kwh": 11.21,
+      "savings_kwh": 5.29,
+      "passed": true,
+      "raw_proposal_rejected": false,
+      "reason": "",
+      "duration_ms": 1.968,
+      "feasible": true,
+      "peak_kw": 7.26,
+      "service_violations": 0,
+      "constraint_violations": 0
+    },
+    {
+      "policy": "Guarded block search",
+      "status": "Validated greedy local optimum",
+      "plan_kwh": 9.365,
+      "savings_kwh": 7.135,
+      "duration_ms": 21.032,
+      "feasible": true,
+      "peak_kw": 7.26,
+      "service_violations": 0,
+      "constraint_violations": 0
+    },
+    {
+      "policy": "CP-SAT",
+      "status": "OPTIMAL",
+      "baseline_kwh": 16.5,
+      "plan_kwh": 9.365,
+      "savings_kwh": 7.135,
+      "passed": true,
+      "raw_proposal_rejected": false,
+      "reason": "",
+      "duration_ms": 4.906,
+      "feasible": true,
+      "peak_kw": 7.26,
+      "service_violations": 0,
+      "constraint_violations": 0
+    }
+  ],
+  "ablation": {
+    "forecast_peak_kw": 7.26,
+    "equipment_only_peak_kw": 7.26,
+    "forecast_plan_kwh": 9.365,
+    "equipment_only_plan_kwh": 9.365,
+    "forecast_status": "OPTIMAL",
+    "equipment_only_status": "OPTIMAL",
+    "schedule_changed": false,
+    "interpretation": "Both runs selected the same schedule. Forecast input changed the peak objective but did not change this fixture's best plan."
+  },
+  "sensitivity": {
+    "scope": "Sensitivity replay with a common 16:00 readiness deadline. Apply the same illustrative 15:45 noncontrolled demand pulse when scoring both schedules.",
+    "rows": [
+      {
+        "additional_1545_kw": 0.0,
+        "forecast_peak_kw": 7.75,
+        "equipment_only_peak_kw": 7.75,
+        "energy_kwh": 9.49,
+        "matched_energy": true,
+        "schedule_changed": false,
+        "validated": true
+      },
+      {
+        "additional_1545_kw": 0.6,
+        "forecast_peak_kw": 7.75,
+        "equipment_only_peak_kw": 7.75,
+        "energy_kwh": 9.49,
+        "matched_energy": true,
+        "schedule_changed": false,
+        "validated": true
+      },
+      {
+        "additional_1545_kw": 1.2,
+        "forecast_peak_kw": 7.85,
+        "equipment_only_peak_kw": 7.85,
+        "energy_kwh": 9.49,
+        "matched_energy": true,
+        "schedule_changed": false,
+        "validated": true
+      },
+      {
+        "additional_1545_kw": 1.8,
+        "forecast_peak_kw": 8.25,
+        "equipment_only_peak_kw": 8.45,
+        "energy_kwh": 9.49,
+        "matched_energy": true,
+        "schedule_changed": true,
+        "validated": true
+      },
+      {
+        "additional_1545_kw": 2.4,
+        "forecast_peak_kw": 8.85,
+        "equipment_only_peak_kw": 9.05,
+        "energy_kwh": 9.49,
+        "matched_energy": true,
+        "schedule_changed": true,
+        "validated": true
+      },
+      {
+        "additional_1545_kw": 3.0,
+        "forecast_peak_kw": 9.45,
+        "equipment_only_peak_kw": 9.65,
+        "energy_kwh": 9.49,
+        "matched_energy": true,
+        "schedule_changed": true,
+        "validated": true
+      }
+    ]
+  },
+  "energy_optimal": true,
+  "peak_optimal": true
+}

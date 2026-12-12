@@ -5,6 +5,9 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 
+Scenario = Literal["standard", "multi-room", "coordinated-demand"]
+
+
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -116,7 +119,7 @@ class Snapshot(Input):
     schema_version: Literal[1] = 1
     policy_version: Literal["PS09-demo-v1"] = "PS09-demo-v1"
     max_startups_per_slot: int | None = Field(default=None, ge=1, le=10)
-    variant: Literal["standard", "multi-room"] = "standard"
+    variant: Scenario = "standard"
 
     @model_validator(mode="after")
     def scope_and_clock(self):

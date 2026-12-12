@@ -85,3 +85,45 @@ def test_guarded_rules_can_tie_the_optimizer():
     assert rows["Guarded timetable rule"]["savings_kwh"] == rows["CP-SAT"]["savings_kwh"] == 2.0
     assert rows["Guarded occupancy rule"]["savings_kwh"] == 2.0
     assert all(item["passed"] for item in rows.values())
+
+
+def test_two_required_simultaneous_startups_hold_when_limit_is_one():
+    snapshot = fixture(variant="coordinated-demand")
+    groups = tuple(group.model_copy(update={"initial_state": "standby"})
+                   if group.room_id == "lab-a" and group.controllable else group for group in snapshot.groups)
+    result = solve(snapshot.model_copy(update={"groups": groups}))
+    assert result["status"] == "INFEASIBLE"
+    assert result["plan"] is None
+    assert not result["energy_optimal"]
+    assert result["peak_optimal"] is None
+
+
+def test_demand_uses_profile_and_startup_energy_once():
+    from labshift.demand import schedule_demand
+
+    snapshot = apply_event(fixture(variant="coordinated-demand"), Event.CANCEL)
+    background = (500,) * 10
+    decision = solve(snapshot, background_w=background)
+    assert decision["energy_optimal"] and decision["peak_optimal"]
+    assert validate(snapshot, decision["plan"])["passed"]
+    assert decision["optimized_kwh"] == pytest.approx(9.365)
+    modeled_w = schedule_demand(snapshot, decision["plan"], background)
+    equipment_w = schedule_demand(snapshot, decision["plan"])
+    assert modeled_w == [draw + 500 for draw in equipment_w]
+    baseline_peak = max(schedule_demand(snapshot, decision["baseline"]))
+    assert baseline_peak == sum(group.active_w for group in snapshot.groups)
+    assert sum(equipment_w) * snapshot.step_minutes == energy_wmin(snapshot, decision["plan"]) + 350 * 150
+
+
+def test_background_can_change_startup_order_at_equal_energy():
+    from labshift.mission06_bench import _demand_sensitivity
+
+    snapshot = apply_event(fixture(variant="coordinated-demand"), Event.CANCEL)
+    rows = _demand_sensitivity(snapshot)["rows"]
+    assert all(row["matched_energy"] and row["validated"] for row in rows)
+    assert rows[0]["schedule_changed"] is False
+    stressed = next(row for row in rows if row["additional_1545_kw"] == 2.4)
+    assert stressed["schedule_changed"]
+    assert stressed["energy_kwh"] == 9.49
+    assert stressed["equipment_only_peak_kw"] == 9.05
+    assert stressed["forecast_peak_kw"] == 8.85

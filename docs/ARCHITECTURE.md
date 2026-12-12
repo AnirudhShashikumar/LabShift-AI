@@ -1,5 +1,11 @@
 # LabShift Energy architecture and interface specification
 
+## Mission 06 decision pipeline
+
+The replay forecast selects a method using chronological simulated validation per room, then estimates an error range from a subsequent calibration window. Reconciliation replaces the model reference equipment energy once per room with the known current plan. Reconciled room demand prioritizes reviewable opportunities. In Coordinated demand, the same unreconciled room forecasts provide background for the solver by subtracting reference equipment from each room's predicted load.
+
+CP-SAT first minimizes controllable-group kWh while honoring service and the startup cap. Given an energy optimum and time remaining, it fixes that energy and minimizes the highest all-modeled-lab 15-minute average demand. Mode changes break remaining ties. The UI makes proof status and interval scope explicit. With incomplete aligned forecasts, the coordinated objective uses equipment demand only. The independent validator reconstructs service, observations, approved operating modes and the circuit limit from the original snapshot. Approval and invalidation continue to use the same scoped revision checks. [Scheduler](../labshift/engine.py) · [Demand tally](../labshift/demand.py) · [Comparison](../evidence/optimization_mission06.json)
+
 ## Mission 05 implementation
 
 FastAPI serves the nine-view console and the JSON API from the same origin. The modular monolith runs locally with SQLite WAL and pinned Python 3.12 dependencies. The design below this section records the original proposal.

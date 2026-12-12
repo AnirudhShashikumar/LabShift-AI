@@ -16,4 +16,6 @@
 | 2026-12-12 | Integrate MARTIAN campus workflows into one LabShift snapshot and keep the approved reuse explicit. | BlackSwan confirmed organizer approval for the selected scope. Energy-relevant events advance the decision epoch. Context-only events share history without changing the electrical plan. [Parity and verification](../MARTIAN_FEATURE_PARITY.md) |
 | 2026-12-12 | Ship deterministic synthetic operations and local aggregate clip replay with human-reviewed advice. | Supports reproducible verification, protects privacy and leaves physical control for an authorized pilot. [Architecture](../docs/ARCHITECTURE.md) |
 
+| 2026-12-12 | Use chronological forecast selection and compare coordinated scheduling against a guarded block search. | The public holdouts favor different methods by metric. Equal service constraints expose the strongest rule tie and retain proof status. [Mission 06 release report](../MISSION_06_RELEASE_REPORT.md) |
+
 For each product decision, record the date, decision, rationale, and relevant evidence.

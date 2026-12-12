@@ -52,7 +52,7 @@
 
     function table(columns, rows, empty = "Nothing recorded in this run.") {
       if (!rows.length) return `<p class="description">${h(empty)}</p>`;
-      return `<div class="table-scroll"><table><thead><tr>${columns.map((name) => `<th scope="col">${h(name)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+      return `<div class="table-scroll" role="region" aria-label="${h(columns.slice(0, 2).join(" and "))} table" tabindex="0"><table><thead><tr>${columns.map((name) => `<th scope="col">${h(name)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
     }
 
     function row(...content) {
@@ -103,7 +103,7 @@
         const scheduled = item.status === "scheduled" && new Date(item.end) > new Date(run.as_of);
         const canRevise = new Date(item.start) >= new Date(run.as_of);
         const managed = list(operations(run).labs?.requests).some((request) => request.id === item.id);
-        const subject = item.title || item.label || (item.id?.includes("1400") ? "14:00 teaching session" : item.id?.includes("1530") ? "15:30 teaching session" : item.id);
+        const subject = item.title || item.label || (/^lab-[ab]-\d{4}$/.test(item.id || "") ? `${time(item.start)} teaching session` : item.id);
         const controls = scheduled && managed ? '<a class="button button-muted" href="#campus" data-ops-link="labs">Manage request</a>' : scheduled ? compactControls([
           edit && canRevise ? `<button class="button button-muted" type="button" data-edit-booking="${h(item.id)}"${busy ? " disabled" : ""}>Revise</button>` : "",
           operation("booking_cancel", {id: item.id}, "Cancel", busy),
@@ -356,10 +356,17 @@
           <small>${assets.length} equipment groups${next ? ` · ${h(time(next.start))} booking` : ""}</small></button>`;
       }).join("")}</div></div>`).join("");
       const groups = list(run.groups).filter((group) => group.room_id === chosen?.id);
+      const elapsed = Math.floor((Date.parse(run.as_of) - Date.parse(run.start)) / ((val(run.step_minutes) || 15) * 60000));
+      const moment = Math.max(0, elapsed);
       const assets = groups.map((group) => row(`<strong>${h(group.label || group.id)}</strong>`,
         h(words(group.initial_state) || "Unknown"), fmt(group.active_w, 0), fmt(group.standby_w, 0),
-        words(optimization.plan?.[group.id]?.[0]) || "—", group.controllable ? "Eligible subject to validation" : "Essential"));
-      const model = projectionForRoom(run, chosen?.id, optimization);
+        words(optimization.plan?.[group.id]?.[moment]) || "—", group.controllable ? "Eligible subject to validation" : "Essential"));
+      const state = map[chosen?.id];
+      const scoped = groups.some((group) => list(run.comparison_groups).includes(group.id));
+      const candidates = list(optimization.candidates).filter((entry) => entry.room_id === chosen?.id);
+      const opportunity = candidates.length ? candidates.reduce((sum, entry) => sum + (val(entry.potential_kwh) || 0), 0) : null;
+      const changed = list(run.recommendation_history).some((item) => item.status === "invalidated");
+      const recommendation = run.recommendation;
       const parking = list(operations(run).mobility?.bays);
       const open = parking.filter((item) => !item.vehicle_id).length;
       return `${intro("Digital Twin", "Select a room to inspect the bookings and equipment connected to energy decisions.")}
@@ -367,16 +374,13 @@
         ${parking.length ? `<div class="panel-note"><strong>Campus parking</strong> · ${open} open of ${parking.length} modeled bays. <a href="#campus" data-ops-link="mobility">Open mobility</a></div>` : ""}</section>
         ${chosen ? `<section class="panel">${header(`Timetable · ${chosen.label}`, "Cancel a session here to trigger energy re-evaluation.")}${bookingTable(run, busy, chosen.id, false)}</section>` : ""}</div>
         <div class="stack">${chosen ? `<section class="panel">${header(chosen.label, chosen.building || "Campus", badge(words(map[chosen.id]?.state) || "Unknown"))}
-        <dl class="equipment-meta">${formatPair("Capacity", chosen.capacity == null ? "—" : `${chosen.capacity} seats`)}${formatPair("Energy objective", model == null ? "No scoped opportunity" : `${fmt(model, 2)} kWh modeled`)}</dl>
+        <dl class="equipment-meta">${formatPair("Capacity", chosen.capacity == null ? "—" : `${chosen.capacity} seats`)}
+        ${formatPair("Occupancy evidence", state?.observed_at ? `${time(state.observed_at)} IST · ${words(state.mode) || "Simulated"}` : "Awaiting observation")}
+        ${formatPair("Eligible opportunity", opportunity == null ? "No scoped opportunity" : `${fmt(opportunity, 2)} kWh modeled`)}
+        ${formatPair("Run advisory", scoped ? words(recommendation?.status) || "Rechecking" : "Outside energy comparison")}</dl>
+        ${scoped && recommendation?.status === "hold" && changed ? '<p class="decision-reversal"><strong>Previous advisory invalidated</strong><span><a href="#decisions">See the decision history</a></span></p>' : ""}
         <div class="table-scroll twin-equipment">${table(["Equipment", "Observed", "Active W", "Standby W", "Proposed", "Policy"], assets)}</div>
         <div class="button-row"><a class="button" href="#optimization">Inspect schedules</a><a class="button" href="#monitoring">Open monitoring</a></div></section>` : ""}${audit(4)}</div></div>`;
-    }
-
-    function projectionForRoom(run, roomId, result) {
-      if (!roomId) return null;
-      const selected = list(result.candidates).filter((entry) => entry.room_id === roomId);
-      if (selected.length) return selected.reduce((sum, entry) => sum + (val(entry.potential_kwh) || 0), 0);
-      return null;
     }
 
     function approvalOverview({run}) {

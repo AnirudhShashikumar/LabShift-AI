@@ -21,6 +21,7 @@
 - [x] Verify the complete local workflow, public-meter forecast evaluation and simulated intervention replay.
 - [x] Exercise late-booking Hold, reset, fresh approval and simulated meter readback in the browser.
 - [x] Record BlackSwan’s organizer reuse approval for the selected scope and verify Mission 05 parity locally. [Feature parity](../MARTIAN_FEATURE_PARITY.md)
+- [x] Rehearse the Mission 06 cancellation and approved replacement, validate on local Linux ARM64, and record release limitations. [Release report](../MISSION_06_RELEASE_REPORT.md)
 - [ ] If a hosted demo is required, verify HTTPS, access, restart and readiness on the authorized destination. Verify the final briefing and upload instructions separately.
 
 ## Finale · 28–29 December

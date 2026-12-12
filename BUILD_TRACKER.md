@@ -1,5 +1,16 @@
 # LabShift Energy build tracker
 
+## Mission 06 release candidate
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| Baseline and rollback | Source checkpoint `b02b707`. Mission 05 baseline reran with 66 passes and one optional clip skip. Original benchmark artifacts retained. | [Mission 05](MISSION_05_COMPLETION_REPORT.md) |
+| Forecast | Later hourly public holdout with 4,032 predictions per method. The console uses simulated per-room chronological selection and later calibration. | [Forecast review](evidence/forecast_review.json) |
+| Scheduling | Added a four-group, two-lab demand case, strong block search, same-profile ablation and demand sensitivity. | [Optimization results](evidence/optimization_mission06.json) |
+| Verification | Rebooking, review races, infeasibility, clip failure and retry included in regression. Nine-view Chrome check at 390 and 1366 px. | [Release test counts](evidence/release_tests_mission06.json), [release report](MISSION_06_RELEASE_REPORT.md) |
+| Runtime | macOS and nonroot Linux ARM64 runs verified locally. Container build verification and the selected HTTPS destination are open. | [Deployment runbook](docs/DEPLOYMENT.md) |
+| Competition delivery | Signature script, extended walk-through and evidence ready for a local screen share. Submission remains a team action. | [Release report](MISSION_06_RELEASE_REPORT.md) |
+
 ## Mission 05 release · 12 December 2026 IST
 
 **Status** · Integrated local release. Organizer-approved reuse scope confirmed by BlackSwan. Hosted Linux verification and external delivery remain open.

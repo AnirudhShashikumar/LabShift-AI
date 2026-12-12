@@ -1,5 +1,14 @@
 # PS09 benchmark and validation plan
 
+## Mission 06 evaluation
+
+| Evidence | Protocol and outcome |
+| --- | --- |
+| Public meter review | The original August artifact stays reproducible. The later 1 September to 26 October holdout uses the same three public educational meters and 4,032 hourly targets per method. Candidates use observed lags at each direct 24-hour origin. Fit windows, fixed ensembles and validation-based meter selection precede holdout scoring. [Results and provenance](../evidence/forecast_review.json) |
+| Coordinated demand | Four controllable groups, ten quarter-hour slots, reservation and workload deadlines, operating periods and one simultaneous startup. Compare fixed, guarded timetable, guarded occupancy, greedy validated block search and two-stage CP-SAT. Fixed, greedy and CP-SAT produce 16.500, 9.365 and 9.365 modeled kWh. Use matched simulated background for demand scoring. [Comparison](../evidence/optimization_mission06.json) |
+| Forecast use | The main forecast removal preserves the computed schedule. A six-amplitude synthetic sensitivity sweep checks an alternative common readiness window. At 2.4 kW additional forecast background, demand-aware scheduling lowers peak from 9.05 to 8.85 kW with both schedules using 9.49 kWh. All points remain visible. [Ablation and sensitivity](../evidence/optimization_mission06.json) |
+| Regression | Local pytest evidence includes the optional OpenCV clip and the concurrent booking/approval guard. Field operations, benefit and external service recovery require destination and campus evidence. [Executed tests](../evidence/release_tests_mission06.json) |
+
 ## Executed evidence · Mission 05
 
 | Lane | Reproduction | Result and limit |

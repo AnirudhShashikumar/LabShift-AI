@@ -7,6 +7,7 @@
   const reset = $("#reset");
   const refresh = $("#refresh");
   const notice = $("#error");
+  const navigation = $(".rail-nav");
   const names = {
     command: "Command Center",
     campus: "Campus Operations",
@@ -202,9 +203,8 @@
     const saving = projection().savings_kwh;
     return `<section class="hero" aria-labelledby="page-title">
       <div>
-        <p class="eyebrow">Campus energy operations</p>
+        <p class="eyebrow">Campus energy operations · simulated replay</p>
         <h1 id="page-title" tabindex="-1">${h(run.scenario || "Teaching Lab A")}</h1>
-        <p>Save energy. Never compromise learning.</p>
         <div class="hero-meta"><span><i class="status-dot" aria-hidden="true"></i>${h(date(run.as_of))} · ${h(time(run.as_of))} IST</span><span>${h(span(run.start, run.end))} comparison</span></div>
       </div>
       <div class="hero-data">
@@ -212,6 +212,28 @@
         <strong>${fmt(saving)}<span>kWh</span></strong>
         <small class="hero-unit">Current plan versus proposed plan</small>
       </div>
+    </section>`;
+  }
+
+  function operationsBrief(forecast) {
+    const now = Date.parse(run.as_of);
+    const rooms = new Set(list(run.groups).filter((group) => list(run.comparison_groups).includes(group.id)).map((group) => group.room_id));
+    const bookings = list(run.bookings).filter((item) => item.status === "scheduled" && Date.parse(item.end) > now && rooms.has(item.room_id));
+    const next = bookings.slice().sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+    const preparingAt = next ? new Date(Date.parse(next.start) - Number(next.prep_minutes || 0) * 60000) : null;
+    const points = list(forecast.points).filter((point) => val(point.kwh) != null);
+    const step = val(forecast.step_minutes) || 15;
+    const peak = points.reduce((highest, point) => !highest || Number(point.kwh) > Number(highest.kwh) ? point : highest, null);
+    const meter = list(forecast.history).filter((point) => val(point.kwh) != null).at(-1);
+    const status = styledStatus(run.recommendation?.status);
+    const sourceRows = serviceSources();
+    const current = sourceRows.filter((source) => source.status === "current").length;
+    const nextAt = next && Date.parse(next.start) <= now ? "Class in progress" : next ? `${time(next.start)} IST` : "No upcoming booking";
+    return `<section class="operations-brief" aria-label="Campus operating brief">
+      <article><h2>Decision</h2>${badge(statuses[status], status)}<p>${h(status === "review" ? "Operator review required" : status === "approved" ? "Recorded operator advice" : "Keep the operating plan")}</p></article>
+      <article><h2>Academic service</h2><strong>${h(nextAt)}</strong><p>${next ? h(`${campusUI.roomName(run, next.room_id)} · prep from ${time(preparingAt)} IST`) : "Scheduled service stays protected"}</p></article>
+      <article><h2>Room meter demand</h2><strong>${peak ? `${fmt(Number(peak.kwh) * 60 / step, 2)} kW` : "Forecast pending"}</strong><p>${peak ? h(`Forecast peak · ${time(peak.time)} IST`) : "Waiting for interval estimates"}${meter ? h(` · last simulated ${fmt(Number(meter.kwh) * 60 / step, 2)} kW`) : ""}</p></article>
+      <article><h2>Data reliability</h2><strong>${sourceRows.length ? `${current} of ${sourceRows.length} current` : "Source check pending"}</strong><p>Simulated campus inputs</p></article>
     </section>`;
   }
 
@@ -279,8 +301,13 @@
     const eligible = recommendation.can_approve === true;
     const unableToWrite = busy || needsOperator();
     const explanatory = review && !eligible ? "Confirm vacancy at the start of the proposed standby window to enable approval." : "Approvals are recorded as advice. Equipment stays under facility control.";
+    const revisionEvents = list(run.audit).filter((entry) => entry.epoch === run.epoch).reverse();
+    const invalidated = revisionEvents.some((entry) => entry.stage === "Invalidate");
+    const cause = revisionEvents.find((entry) => entry.stage === "Observe")?.title;
+    const reversal = (status === "hold" || status === "pending") && invalidated;
     return `<section class="panel status-panel ${status}" id="operator-decision" tabindex="-1">
       ${header("Operator decision", "Safety and approval state", badge(label, status))}
+      ${reversal ? `<p class="decision-reversal"><strong>Previous advisory invalidated</strong><span>${cause ? `${h(cause)} · ` : ""}<a href="#decisions">Decision history</a></span></p>` : ""}
       <p class="decision-reason">${h(evidence)}</p>
       <dl class="decision-meta"><div><dt>Advisory window</dt><dd>${h(span(recommendation.start, recommendation.end))}</dd></div>
       <div><dt>Expires</dt><dd>${recommendation.expires_at ? `${h(time(recommendation.expires_at))} IST` : "—"}</dd></div></dl>
@@ -306,7 +333,7 @@
     const disabled = busy || needsOperator() ? " disabled" : "";
     return `<section class="panel">${header("Start a scenario", "A new run keeps the previous scenario history available in the database.")}
      <form data-new-rating class="rating-form">
-       <label><span>Scenario scope</span><select name="scenario"${disabled}><option value="standard">Teaching Lab A</option><option value="multi-room">Multi-room campus</option></select></label>
+       <label><span>Scenario scope</span><select name="scenario"${disabled}><option value="standard">Teaching Lab A</option><option value="multi-room">Multi-room campus</option><option value="coordinated-demand">Coordinated demand</option></select></label>
        <label><span>Assumed active draw (W)</span><input name="active_w" type="number" min="400" max="20000" step="1" required value="${val(rating) ?? 2400}"${disabled}></label>
        <button class="button" type="submit"${disabled}>Start new run</button>
      </form>
@@ -347,10 +374,13 @@
     </section>`;
   }
 
-  function sources() {
-    const items = Array.isArray(run.sources)
+  function serviceSources() {
+    return Array.isArray(run.sources)
       ? run.sources : Object.entries(run.sources || {}).map(([kind, item]) => ({kind, ...(typeof item === "object" ? item : {source:item})}));
-    const rows = items.map((source) => `<li><div><strong>${h(words(source.kind))}</strong><p>${h([source.source, source.detail].filter(Boolean).join(" · "))}</p></div>${badge(words(source.status) || "Simulated", ["stale","missing","invalid","degraded"].includes(source.status) ? "hold" : "")}</li>`).join("");
+  }
+
+  function sources() {
+    const rows = serviceSources().map((source) => `<li><div><strong>${h(words(source.kind))}</strong><p>${h([source.source, source.detail].filter(Boolean).join(" · "))}</p></div>${badge(words(source.status) || "Simulated", ["stale","missing","invalid","degraded"].includes(source.status) ? "hold" : "")}</li>`).join("");
     return `<section class="panel">${header("Source quality", "Inputs used by the current decision.")}
       ${rows ? `<ul class="source-list">${rows}</ul>` : '<p class="description">Source quality is unavailable for this run.</p>'}
     </section>`;
@@ -379,7 +409,9 @@
       const interval = span(candidate.start, candidate.end);
       const amount = candidate.potential_kwh ?? candidate.savings_kwh;
       const forecastScope = val(candidate.forecast_room_kwh) == null ? "" : ` · Room forecast ${fmt(candidate.forecast_room_kwh, 2)} kWh`;
-      return `<li><div><strong>${h(label)}</strong><p>${h([` ${interval}`, note].filter(Boolean).join(" · "))}${h(forecastScope)}</p></div>${amount == null ? "" : badge(`${fmt(amount)} kWh`, "pass")}</li>`;
+      const priority = val(candidate.priority) == null ? "" : `#${fmt(candidate.priority, 0)} · `;
+      const demand = val(candidate.forecast_peak_kw) == null ? "" : ` · Forecast peak ${fmt(candidate.forecast_peak_kw, 2)} kW`;
+      return `<li><div><strong>${h(priority + label)}</strong><p>${h([interval, note].filter(Boolean).join(" · ") + forecastScope + demand)}</p></div>${amount == null ? "" : badge(`${fmt(amount)} kWh`, "pass")}</li>`;
     }).join("");
     return `<section class="panel">${header("Avoidable-load candidates", "Estimated opportunities before operator approval.")}
       ${rows ? `<ul class="source-list">${rows}</ul>` : '<p class="description">No eligible opportunities are present in this run.</p>'}
@@ -509,7 +541,7 @@
     const filter = options ? `<label class="scope-selector"><span>Meter scope</span><select data-forecast-room><option value=""${!forecastRoomId ? " selected" : ""}>Current forecast view</option>${options}</select></label>` : "";
     return `${intro("Energy Intelligence", "Trace interval estimates from the simulated campus model. Public meter benchmarks are reported separately.")}
       ${filter}
-      ${prediction.fallback_reason ? `<p class="panel-note">${h(prediction.fallback_reason)}</p>` : ""}
+      ${forecastMethod(prediction)}
       ${chart(plot(prediction.points, {
         title: "Current-plan forecast",
         subtitle: `${prediction.model || "Forecast engine"} · ${prediction.step_minutes || 15} min intervals · kWh · Issued ${time(prediction.origin)} IST`,
@@ -522,18 +554,29 @@
       ${sources()}`;
   }
 
+  function forecastMethod(prediction) {
+    if (!prediction.model) return "";
+    const selection = prediction.selection || {};
+    const reliability = prediction.reliability || {};
+    const coverage = reliability.calibration_coverage_percent;
+    return `<section class="panel">${header("Forecast method", "Model selection and interval reliability")}
+      <dl class="decision-meta forecast-facts">
+        <div><dt>Selected method</dt><dd>${h(prediction.model)}</dd></div>
+        <div><dt>Horizon</dt><dd>${list(prediction.points).length} × ${fmt(prediction.step_minutes || 15, 0)} min</dd></div>
+        <div><dt>Selection MAE</dt><dd>${val(selection.scored_mae_kwh) == null ? "Unscored" : `${fmt(selection.scored_mae_kwh, 3)} kWh`}</dd></div>
+        <div><dt>Calibration coverage</dt><dd>${val(coverage) == null ? "Unavailable" : `${fmt(coverage, 1)}%`}</dd></div>
+      </dl>
+      <p class="description">${h(selection.rationale || prediction.fallback_reason || "The replay supplies forecast inputs at their recorded issue time.")}</p>
+      ${reliability.method ? `<p class="fine-print">${h(reliability.method)}</p>` : ""}
+    </section>`;
+  }
+
   function outcome() {
     const result = run.outcome;
-    const accounting = evidence?.accounting;
-    const estimated = projection().estimated_inr ?? projection().savings_inr ?? projection().modeled_inr;
     const label = result?.label || "Simulated meter verification";
-    const note = result ? (result.coverage ? `Interval source: ${result.origin}. Coverage ${result.coverage.received}/${result.coverage.expected}. ${result.status === "complete" ? "The comparison window is complete." : "The difference requires full interval coverage."}` : "Meter readings in this replay use simulated equipment power and runtime.") : "No simulated outcome has been recorded for this run.";
+    const note = result ? (result.coverage ? `Interval source ${result.origin}. Coverage ${result.coverage.received}/${result.coverage.expected}. ${result.status === "complete" ? "The comparison window is complete." : "The difference requires full interval coverage."}` : "Meter readings in this replay use simulated equipment power and runtime.") : "No simulated outcome has been recorded for this run.";
     const measured = result ? `<dl class="decision-meta"><div><dt>Recorded energy</dt><dd>${fmt(result.observed_kwh, 3)} kWh</dd></div><div><dt>Difference versus baseline</dt><dd>${val(result.difference_kwh) == null ? "Awaiting full coverage" : `${fmt(result.difference_kwh, 3)} kWh`}</dd></div></dl>` : "";
-    const amount = val(estimated);
-    const monetary = amount == null && val(accounting?.tariff_inr_per_kwh) != null && val(projection().savings_kwh) != null
-      ? Number(accounting.tariff_inr_per_kwh) * Number(projection().savings_kwh) : amount;
-    const tariff = val(monetary) == null ? "" : `<p class="fine-print">Illustrative avoided cost ${h(new Intl.NumberFormat("en-IN", {style:"currency", currency:"INR"}).format(monetary))}. ${h(accounting?.tariff_source || "Assumed rate.")}</p>`;
-    return `<section class="panel">${header(label)}<p class="description">${h(note)}</p>${measured}${tariff}</section>`;
+    return `<section class="panel">${header(label)}<p class="description">${h(note)}</p>${measured}</section>`;
   }
 
   function rowMetrics(entries) {
@@ -543,6 +586,11 @@
       .map(([model, value]) => ({model, ...value}));
   }
 
+  function forecastEvidenceTable(entries) {
+    const rows = rowMetrics(entries).map((item) => `<tr><td class="wrap">${h(item.model || item.method || item.meter || "Model")}</td><td>${fmt(item.mae ?? item.mae_kwh, 3)}</td><td>${fmt(item.rmse ?? item.rmse_kwh, 3)}</td><td>${fmt(item.wape_percent ?? item.wape_pct ?? item.wape, 2)}</td></tr>`).join("");
+    return rows ? `<div class="table-scroll" role="region" aria-label="Forecast error comparison" tabindex="0"><table><thead><tr><th>Method</th><th>MAE (kWh)</th><th>RMSE (kWh)</th><th>WAPE (%)</th></tr></thead><tbody>${rows}</tbody></table></div>` : "";
+  }
+
   function bench() {
     if (!evidence) {
       const note = evidenceFailure ? "The evidence endpoint could not be loaded." : "Loading saved evidence…";
@@ -550,15 +598,20 @@
     }
     const forecasts = evidence.forecast_benchmark || {};
     const policies = evidence.policy_benchmark || {};
-    const fr = rowMetrics(forecasts.pooled?.test || forecasts.summary || forecasts.rows);
-    const forecastRows = fr.map((item) => `<tr><td class="wrap">${h(item.model || item.method || item.meter || "Model")}</td><td>${fmt(item.mae ?? item.mae_kwh, 3)}</td><td>${fmt(item.rmse ?? item.rmse_kwh, 3)}</td><td>${fmt(item.wape_percent ?? item.wape_pct ?? item.wape, 2)}</td></tr>`).join("");
+    const forecastTable = forecastEvidenceTable(forecasts.pooled?.test || forecasts.summary || forecasts.rows);
     const policyRows = list(policies.rows).map((item) => `<tr><td class="wrap">${h(item.scenario || "Scenario")}</td><td class="wrap">${h(item.policy || "Policy")}</td><td>${fmt(item.baseline_kwh, 2)}</td><td>${fmt(item.plan_kwh ?? item.optimized_kwh, 2)}</td><td>${fmt(item.savings_kwh, 2)}</td><td>${item.passed != null ? h(item.passed ? "Passed" : "Blocked") : "—"}</td></tr>`).join("");
     const validation = forecasts.chronological_target_windows?.test;
     const forecastScope = validation ? `${validation.origins_per_meter} daily forecast origins per meter · ${list(forecasts.meters).length} meters · native hourly targets` : "Held-out electricity meter benchmark.";
+    const review = evidence.forecast_review;
+    const reviewTable = forecastEvidenceTable(review?.pooled?.holdout);
     return `<div class="layout layout-balanced">
-      <section class="panel">${header("Public meter forecasting", forecasts.dataset || forecasts.source || forecastScope, forecastRows ? badge("Held-out test", "pass") : "")}
-      ${forecastRows ? `<div class="table-scroll"><table><thead><tr><th>Method</th><th>MAE (kWh)</th><th>RMSE (kWh)</th><th>WAPE (%)</th></tr></thead><tbody>${forecastRows}</tbody></table></div><p class="fine-print">${h(forecastScope)}</p>` : '<p class="description">No scored forecast metrics are available.</p>'}</section>
-      <section class="panel">${header("Policy comparison", "Modeled energy under simulated operating cases.", policies.status ? badge(words(policies.status)) : "")}
+      <section class="panel">${header("Public meter forecasting", forecasts.dataset || forecasts.source || forecastScope)}
+      ${forecastTable || '<p class="description">No scored forecast metrics are available.</p>'}
+      ${forecastTable ? `<p class="fine-print">Original held-out test · ${h(forecastScope)}</p>` : ""}
+      ${reviewTable ? `<details open><summary>Chronological follow-up · ${h(review.holdout_samples_per_model)} holdout intervals per method</summary>${reviewTable}
+        <p class="fine-print">Holdout ${h(review.windows?.holdout?.start)} through ${h(review.windows?.holdout?.end_exclusive)} (exclusive). ${h(review.scope || "")}</p>
+        <details><summary>Evaluation protocol</summary><p class="fine-print">${h(review.protocol)}</p></details></details>` : ""}</section>
+      <section class="panel">${header("Policy comparison", "Modeled energy under simulated operating cases.", val(policies.scenario_count) != null ? badge(`${policies.scenario_count} scenarios`) : "")}
       ${policyRows ? `<div class="table-scroll constrained"><table><thead><tr><th>Scenario</th><th>Policy</th><th>Baseline kWh</th><th>Plan kWh</th><th>Difference kWh</th><th>Validation</th></tr></thead><tbody>${policyRows}</tbody></table></div><p class="fine-print">${h(policies.canonical_tie)}</p>` : '<p class="description">No scored policy comparisons are available.</p>'}</section>
       </div>`;
   }
@@ -570,6 +623,80 @@
     return rows ? `<section class="panel">${header("Operational response times", benchmark.source || "Local workflow benchmark.")}
       <div class="table-scroll constrained"><table><thead><tr><th>Workflow</th><th>Samples</th><th>Median (ms)</th><th>p95 (ms)</th><th>Check</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="fine-print">${h(benchmark.scope)}${benchmark.platform ? ` Platform: ${h(benchmark.platform)}.` : ""}</p></section>` : "";
+  }
+
+  function releaseEvidence() {
+    const result = evidence?.release_tests;
+    if (val(result?.total) == null) return "";
+    return `<section class="panel">${header("Release regression tests", result.scope)}
+      <dl class="decision-meta forecast-facts"><div><dt>Passed</dt><dd>${fmt(result.passed, 0)}</dd></div>
+        <div><dt>Failed</dt><dd>${fmt(result.failed, 0)}</dd></div><div><dt>Skipped</dt><dd>${fmt(result.skipped, 0)}</dd></div>
+        <div><dt>Duration</dt><dd>${fmt(result.duration_seconds, 2)} s</dd></div></dl>
+    </section>`;
+  }
+
+  function optimizationEvidence() {
+    const experiment = evidence?.optimization_benchmark;
+    const rows = list(experiment?.rows).map((item) => `<tr><td class="wrap">${h(item.policy)}</td><td>${fmt(item.plan_kwh, 3)}</td><td>${fmt(item.savings_kwh, 3)}</td><td>${fmt(item.peak_kw, 3)}</td><td>${fmt(item.service_violations, 0)}</td><td>${fmt(item.constraint_violations, 0)}</td><td>${fmt(item.duration_ms, 2)}</td><td>${h(item.status)}</td></tr>`).join("");
+    if (!rows) return "";
+    const ablation = experiment.ablation;
+    const sensitivity = experiment.sensitivity;
+    const perturbations = list(sensitivity?.rows).map((item) => `<tr><td>${fmt(item.additional_1545_kw,2)}</td><td>${fmt(item.energy_kwh,3)}</td><td>${fmt(item.equipment_only_peak_kw,3)}</td><td>${fmt(item.forecast_peak_kw,3)}</td><td>${item.validated ? "Passed" : "Blocked"}</td></tr>`).join("");
+    return `<section class="panel">${header("Coordinated demand comparison", "Synthetic shared-circuit case. Every policy uses identical service constraints.")}
+      <div class="table-scroll" role="region" aria-label="Optimization policy comparison" tabindex="0">
+        <table><thead><tr><th>Policy</th><th>Plan kWh</th><th>Saved kWh</th><th>Peak kW</th><th>Service violations</th><th>Other violations</th><th>Runtime (ms)</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table>
+      </div>
+      ${ablation ? `<div class="panel-note ablation-note"><strong>Forecast ablation</strong><p>${h(ablation.interpretation)}</p>
+        <p>Forecast-aware ${fmt(ablation.forecast_plan_kwh,3)} kWh / ${fmt(ablation.forecast_peak_kw,3)} kW peak · Equipment-only ${fmt(ablation.equipment_only_plan_kwh,3)} kWh / ${fmt(ablation.equipment_only_peak_kw,3)} kW peak.</p></div>` : ""}
+      ${perturbations ? `<details><summary>Demand sensitivity · ${list(sensitivity.rows).length} simulated levels</summary><p class="fine-print">${h(sensitivity.scope)}</p>
+        <div class="table-scroll" role="region" aria-label="Demand sensitivity results" tabindex="0"><table>
+          <thead><tr><th>Added load (kW)</th><th>Plan kWh</th><th>Equipment-only peak (kW)</th><th>Forecast-aware peak (kW)</th><th>Validation</th></tr></thead>
+          <tbody>${perturbations}</tbody></table></div></details>` : ""}
+    </section>`;
+  }
+
+  function demandComparison() {
+    const result = projection();
+    const demand = result.demand;
+    if (!demand || !list(demand.baseline_kw).length) return "";
+    const peak = Math.max(1, ...list(demand.baseline_kw), ...list(demand.plan_kw));
+    const start = Date.parse(run.start);
+    const duration = (val(run.step_minutes) || 15) * 60000;
+    const rows = demand.baseline_kw.map((baseline, index) => {
+      const planned = demand.plan_kw?.[index];
+      const bars = [baseline, planned].map((value) => val(value) == null ? "<i></i>" :
+        `<i style="--bar-width:${Math.max(0, Math.min(100, Number(value) / peak * 100))}%"></i>`).join("");
+      return `<tr><th scope="row">${h(time(new Date(start + index * duration)))}</th><td>${fmt(demand.background_kw?.[index],2)}</td><td>${fmt(baseline,2)}</td><td>${fmt(planned,2)}</td><td class="demand-bars" aria-hidden="true">${bars}</td></tr>`;
+    }).join("");
+    const proof = [result.energy_optimal === true ? "Energy optimum proved" : "",
+      result.peak_optimal === true ? "Peak optimum proved at minimum energy" : ""].filter(Boolean).join(" · ");
+    return `<section class="panel">${header("Shared demand by interval", "15-minute average, modeled kW")}
+      <dl class="decision-meta"><div><dt>Current peak</dt><dd>${fmt(demand.baseline_peak_kw, 3)} kW</dd></div><div><dt>Proposed peak</dt><dd>${fmt(demand.plan_peak_kw, 3)} kW</dd></div></dl>
+      <div class="table-scroll" role="region" aria-label="Shared demand interval comparison" tabindex="0"><table class="demand-table">
+      <thead><tr><th>IST</th><th>Background</th><th>Current</th><th>Proposed</th><th aria-hidden="true">Comparison</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${demand.comparison_scope ? `<p class="fine-print">${h(demand.comparison_scope)}</p>` : ""}
+      <p class="fine-print">${demand.forecast_used ? "Forecasted background informs the peak-demand objective." : "The demand objective uses equipment load alone."}${proof ? ` ${h(proof)}.` : ""}</p>
+    </section>`;
+  }
+
+  function impact() {
+    const result = projection();
+    const assumptions = result.impact || evidence?.impact_assumptions || evidence?.accounting;
+    const energy = val(result.savings_kwh);
+    if (!assumptions || energy == null) return "";
+    const tariff = val(assumptions.tariff_inr_per_kwh);
+    const factor = val(assumptions.kg_co2e_per_kwh);
+    const cost = val(assumptions.modeled_inr ?? result.modeled_inr) ?? (tariff == null ? null : energy * tariff);
+    const carbon = val(assumptions.modeled_kg_co2e) ?? (factor == null ? null : energy * factor);
+    const currency = new Intl.NumberFormat("en-IN", {style:"currency", currency:"INR"});
+    return `<section class="panel">${header("Modeled impact", "Current comparison window and eligible equipment")}
+      <dl class="decision-meta forecast-facts"><div><dt>Energy difference</dt><dd>${fmt(energy, 3)} kWh</dd></div>
+        ${cost == null ? "" : `<div><dt>Gross electricity cost</dt><dd>${h(currency.format(cost))}</dd></div>`}
+        ${carbon == null ? "" : `<div><dt>Illustrative carbon</dt><dd>${fmt(carbon, 3)} kg CO₂e</dd></div>`}
+      </dl>
+      <p class="description">${h([tariff == null ? "" : `${currency.format(tariff)} per kWh`, factor == null ? "" : `${fmt(factor, 3)} kg CO₂e per kWh`, assumptions.scope].filter(Boolean).join(" · "))}</p>
+      <p class="fine-print">${h(assumptions.provenance || assumptions.tariff_source || "Illustrative assumptions.")} The estimate excludes implementation, maintenance and demand-charge costs.</p>
+    </section>`;
   }
 
   function scenario() {
@@ -584,10 +711,11 @@
 
   function command() {
     const forecast = forecastProjection();
-    return `${hero()}${campusUI.campusSnapshot(run)}${metrics()}
-      <div class="layout"><div class="stack">${timeline()}${candidates()}
+    return `${hero()}${operationsBrief(forecast)}${metrics()}
+      <div class="command-layout"><div class="stack command-primary">${decision()}${actions()}</div>
+      <div class="stack command-analysis">${timeline()}${demandComparison()}${candidates()}
       ${chart(plot(forecast.points, {title:"Next 24 hours", subtitle:`${forecast.model || "Forecast engine"} · kWh per interval`}))}${equipment()}</div>
-      <div class="stack">${decision()}${actions()}${audit(3)}${sources()}</div></div>`;
+      <div class="stack command-details">${campusUI.campusSnapshot(run)}${audit(3)}${sources()}</div></div>`;
   }
 
   function optimizationStudio() {
@@ -598,7 +726,7 @@
     return `${intro("Optimization Studio", "Compare the current and proposed schedules under booking, readiness, occupancy, and equipment constraints.")}
       ${metrics()}<div class="layout"><div class="stack"><section class="panel">${header("Optimization scope", span(run.start, run.end) + " IST", badge(projection().status || "Rechecking"))}${selector}
       ${run.max_startups_per_slot != null ? `<p class="fine-print">Shared circuit limit: ${fmt(run.max_startups_per_slot, 0)} equipment startups per slot.</p>` : ""}</section>
-      ${timeline(group)}${candidates()}</div><div class="stack">${checks()}${decision()}</div></div>`;
+      ${timeline(group)}${demandComparison()}${candidates()}</div><div class="stack">${checks()}${decision()}</div></div>`;
   }
 
   function decisionCenter() {
@@ -609,7 +737,16 @@
 
   function evidenceView() {
     return `${intro("Impact & Evidence", "Review forecast accuracy, modeled energy impact, and the decision audit trail.")}
-      ${bench()}${runtimeEvidence()}<div class="layout"><div class="stack">${audit()}${advisoryHistory()}${outcome()}</div><div class="stack">${checks()}${sources()}</div></div>`;
+      ${optimizationEvidence()}${bench()}${runtimeEvidence()}<div class="layout"><div class="stack">${impact()}${outcome()}${audit()}${advisoryHistory()}</div><div class="stack">${releaseEvidence()}${checks()}${sources()}</div></div>`;
+  }
+
+  function revealActiveNavigation() {
+    const current = navigation?.querySelector('[aria-current="page"]');
+    if (!current || navigation.scrollWidth <= navigation.clientWidth) return;
+    const rail = navigation.getBoundingClientRect();
+    const link = current.getBoundingClientRect();
+    if (link.left < rail.left) navigation.scrollLeft += link.left - rail.left;
+    if (link.right > rail.right) navigation.scrollLeft += link.right - rail.right;
   }
 
   function render({focusTitle = false} = {}) {
@@ -621,6 +758,7 @@
       if (anchor.dataset.view === section) anchor.setAttribute("aria-current", "page");
       else anchor.removeAttribute("aria-current");
     }
+    if (focusTitle || !run) revealActiveNavigation();
     $("#breadcrumb").textContent = names[section];
     view.setAttribute("aria-busy", busy ? "true" : "false");
     reset.disabled = busy || needsOperator();

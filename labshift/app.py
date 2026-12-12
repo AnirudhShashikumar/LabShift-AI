@@ -14,7 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .domain import Snapshot
+from .domain import Scenario, Snapshot
+from .impact import assumptions
 from .scenario import Event, TARIFF_INR
 from .store import CommandError, Store
 
@@ -29,7 +30,7 @@ class Input(BaseModel):
 
 class Reset(Input):
     active_w: int = Field(default=2400, ge=400, le=20_000)
-    scenario: Literal["standard", "multi-room"] = "standard"
+    scenario: Scenario = "standard"
 
 
 class Command(Input):
@@ -138,8 +139,12 @@ def create_app(*, db_path: str | Path | None = None):
     def evidence():
         return {
             "forecast_benchmark": _evidence("forecast_benchmark.json"),
+            "forecast_review": _evidence("forecast_review.json"),
             "policy_benchmark": _evidence("policy_benchmark.json"),
             "operational_benchmark": _evidence("operational_benchmark.json"),
+            "optimization_benchmark": _evidence("optimization_mission06.json"),
+            "release_tests": _evidence("release_tests_mission06.json"),
+            "impact_assumptions": assumptions(),
             "accounting": {
                 "scope": "Eligible workstation group over a matched operating window",
                 "tariff_inr_per_kwh": TARIFF_INR,
@@ -192,6 +197,10 @@ def create_app(*, db_path: str | Path | None = None):
         require_operator(request)
         if not authorized_clip:
             raise HTTPException(409, "No authorized recording is configured on this server.")
+        data = {"room_id": command.room_id}
+        receipt = store.operation_receipt(run_id, "vision_clip", data, command.key, command.expected_epoch)
+        if receipt is not None:
+            return receipt
         current = store.get(run_id)
         if current["epoch"] != command.expected_epoch:
             raise HTTPException(409, "This version is stale. Reload the current decision.")
@@ -201,7 +210,7 @@ def create_app(*, db_path: str | Path | None = None):
                                   authorized=True, max_samples=8)
         except (RuntimeError, ValueError) as error:
             raise HTTPException(503, str(error)) from error
-        return store.operations(run_id, "vision_clip", {"room_id": command.room_id}, command.key,
+        return store.operations(run_id, "vision_clip", data, command.key,
                                 command.expected_epoch, clip=replay)
 
     @application.post("/api/runs/{run_id}/recompute")

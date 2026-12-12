@@ -1,0 +1,516 @@
+{
+  "status": "executed",
+  "dataset": "DOE BuildingsBench v2.0.0, BDG-2 Bear 2016",
+  "source_type": "Cleaned observed public education-building meters",
+  "source_url": "https://oedi-data-lake.s3.us-west-2.amazonaws.com/buildings-bench/v2.0.0/BuildingsBench/BDG-2/Bear_clean%3D2016.csv",
+  "source_sha256": "b67d16a8ccdccc13aabf8228dd2b1b96b8fdbda75c2933646f68de12c04c160a",
+  "meters": [
+    "Bear_education_Lidia",
+    "Bear_education_Lewis",
+    "Bear_education_Darrell"
+  ],
+  "native_step_minutes": 60,
+  "horizon_hours": 24,
+  "windows": {
+    "train": {
+      "start": "2016-05-02",
+      "end_exclusive": "2016-07-18",
+      "origins_per_meter": 77
+    },
+    "validation": {
+      "start": "2016-07-19",
+      "end_exclusive": "2016-08-16",
+      "origins_per_meter": 28
+    },
+    "holdout": {
+      "start": "2016-09-01",
+      "end_exclusive": "2016-10-27",
+      "origins_per_meter": 56
+    }
+  },
+  "protocol": "Issue at source-grid midnight using completed hourly intervals. Use the frozen historical LightGBM settings for both raw load and residual targets. Fit per meter with no holdout target fitting, feature selection or tuning. The two equal-weight ensembles are fixed before evaluation. Select once per meter on validation MAE and score all candidates on the new holdout. Earlier completed holdout readings may enter later lag features as in live operation.",
+  "scope": "A later period on the same three public meters. The original August artifact is unchanged. No weather, occupancy or campus calendar features are available on this lane.",
+  "versions": {
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2"
+  },
+  "holdout_samples_per_model": 4032,
+  "pooled": {
+    "holdout": {
+      "Previous day": {
+        "mae_kwh": 5.462616,
+        "rmse_kwh": 11.227524,
+        "wape_percent": 21.8916
+      },
+      "Seasonal naive": {
+        "mae_kwh": 2.818259,
+        "rmse_kwh": 6.343283,
+        "wape_percent": 11.2942
+      },
+      "Seasonal median": {
+        "mae_kwh": 2.237739,
+        "rmse_kwh": 5.487851,
+        "wape_percent": 8.9678
+      },
+      "Weekly–median mean": {
+        "mae_kwh": 2.407084,
+        "rmse_kwh": 5.426771,
+        "wape_percent": 9.6464
+      },
+      "Direct LightGBM": {
+        "mae_kwh": 3.392074,
+        "rmse_kwh": 6.262338,
+        "wape_percent": 13.5938
+      },
+      "Residual LightGBM": {
+        "mae_kwh": 3.322703,
+        "rmse_kwh": 5.96063,
+        "wape_percent": 13.3158
+      },
+      "Weekly–residual mean": {
+        "mae_kwh": 2.744372,
+        "rmse_kwh": 5.252605,
+        "wape_percent": 10.9981
+      },
+      "Validation-selected per meter": {
+        "mae_kwh": 2.318289,
+        "rmse_kwh": 5.561272,
+        "wape_percent": 9.2906
+      }
+    }
+  },
+  "holdout_by_horizon": {
+    "Previous day": {
+      "Hours 1–6": {
+        "mae_kwh": 1.343055,
+        "rmse_kwh": 3.598575,
+        "wape_percent": 9.3062
+      },
+      "Hours 7–12": {
+        "mae_kwh": 6.449262,
+        "rmse_kwh": 11.528638,
+        "wape_percent": 21.7694
+      },
+      "Hours 13–18": {
+        "mae_kwh": 9.925038,
+        "rmse_kwh": 16.555986,
+        "wape_percent": 28.3925
+      },
+      "Hours 19–24": {
+        "mae_kwh": 4.133108,
+        "rmse_kwh": 9.179833,
+        "wape_percent": 19.8721
+      }
+    },
+    "Seasonal naive": {
+      "Hours 1–6": {
+        "mae_kwh": 1.583138,
+        "rmse_kwh": 3.693477,
+        "wape_percent": 10.9698
+      },
+      "Hours 7–12": {
+        "mae_kwh": 3.021885,
+        "rmse_kwh": 6.729758,
+        "wape_percent": 10.2003
+      },
+      "Hours 13–18": {
+        "mae_kwh": 3.988565,
+        "rmse_kwh": 8.22211,
+        "wape_percent": 11.4101
+      },
+      "Hours 19–24": {
+        "mae_kwh": 2.67945,
+        "rmse_kwh": 5.866382,
+        "wape_percent": 12.8829
+      }
+    },
+    "Seasonal median": {
+      "Hours 1–6": {
+        "mae_kwh": 1.353895,
+        "rmse_kwh": 3.139787,
+        "wape_percent": 9.3813
+      },
+      "Hours 7–12": {
+        "mae_kwh": 2.375494,
+        "rmse_kwh": 5.890478,
+        "wape_percent": 8.0185
+      },
+      "Hours 13–18": {
+        "mae_kwh": 3.054431,
+        "rmse_kwh": 7.01126,
+        "wape_percent": 8.7378
+      },
+      "Hours 19–24": {
+        "mae_kwh": 2.167137,
+        "rmse_kwh": 5.172259,
+        "wape_percent": 10.4197
+      }
+    },
+    "Weekly–median mean": {
+      "Hours 1–6": {
+        "mae_kwh": 1.418642,
+        "rmse_kwh": 3.07011,
+        "wape_percent": 9.83
+      },
+      "Hours 7–12": {
+        "mae_kwh": 2.552812,
+        "rmse_kwh": 5.76406,
+        "wape_percent": 8.617
+      },
+      "Hours 13–18": {
+        "mae_kwh": 3.356948,
+        "rmse_kwh": 7.022797,
+        "wape_percent": 9.6032
+      },
+      "Hours 19–24": {
+        "mae_kwh": 2.299932,
+        "rmse_kwh": 5.082296,
+        "wape_percent": 11.0581
+      }
+    },
+    "Direct LightGBM": {
+      "Hours 1–6": {
+        "mae_kwh": 0.62613,
+        "rmse_kwh": 0.852501,
+        "wape_percent": 4.3385
+      },
+      "Hours 7–12": {
+        "mae_kwh": 3.951385,
+        "rmse_kwh": 6.903042,
+        "wape_percent": 13.3379
+      },
+      "Hours 13–18": {
+        "mae_kwh": 5.793543,
+        "rmse_kwh": 8.604072,
+        "wape_percent": 16.5735
+      },
+      "Hours 19–24": {
+        "mae_kwh": 3.197236,
+        "rmse_kwh": 5.870152,
+        "wape_percent": 15.3724
+      }
+    },
+    "Residual LightGBM": {
+      "Hours 1–6": {
+        "mae_kwh": 0.798562,
+        "rmse_kwh": 1.126221,
+        "wape_percent": 5.5333
+      },
+      "Hours 7–12": {
+        "mae_kwh": 3.597087,
+        "rmse_kwh": 6.144399,
+        "wape_percent": 12.1419
+      },
+      "Hours 13–18": {
+        "mae_kwh": 5.514313,
+        "rmse_kwh": 8.189646,
+        "wape_percent": 15.7747
+      },
+      "Hours 19–24": {
+        "mae_kwh": 3.380849,
+        "rmse_kwh": 6.002012,
+        "wape_percent": 16.2552
+      }
+    },
+    "Weekly–residual mean": {
+      "Hours 1–6": {
+        "mae_kwh": 1.086131,
+        "rmse_kwh": 2.196925,
+        "wape_percent": 7.5259
+      },
+      "Hours 7–12": {
+        "mae_kwh": 2.927551,
+        "rmse_kwh": 5.537006,
+        "wape_percent": 9.8819
+      },
+      "Hours 13–18": {
+        "mae_kwh": 4.236718,
+        "rmse_kwh": 7.07183,
+        "wape_percent": 12.1199
+      },
+      "Hours 19–24": {
+        "mae_kwh": 2.727088,
+        "rmse_kwh": 4.986356,
+        "wape_percent": 13.1119
+      }
+    },
+    "Validation-selected per meter": {
+      "Hours 1–6": {
+        "mae_kwh": 1.414906,
+        "rmse_kwh": 3.166666,
+        "wape_percent": 9.8041
+      },
+      "Hours 7–12": {
+        "mae_kwh": 2.478438,
+        "rmse_kwh": 5.981643,
+        "wape_percent": 8.3659
+      },
+      "Hours 13–18": {
+        "mae_kwh": 3.164232,
+        "rmse_kwh": 7.139951,
+        "wape_percent": 9.0519
+      },
+      "Hours 19–24": {
+        "mae_kwh": 2.21558,
+        "rmse_kwh": 5.188857,
+        "wape_percent": 10.6526
+      }
+    }
+  },
+  "by_meter": {
+    "Bear_education_Lidia": {
+      "selected_on_validation": "Weekly–median mean",
+      "validation": {
+        "Previous day": {
+          "mae_kwh": 2.150885,
+          "rmse_kwh": 3.60075,
+          "wape_percent": 19.3417
+        },
+        "Seasonal naive": {
+          "mae_kwh": 1.379052,
+          "rmse_kwh": 1.905688,
+          "wape_percent": 12.401
+        },
+        "Seasonal median": {
+          "mae_kwh": 1.325888,
+          "rmse_kwh": 2.026994,
+          "wape_percent": 11.923
+        },
+        "Weekly–median mean": {
+          "mae_kwh": 1.260938,
+          "rmse_kwh": 1.818479,
+          "wape_percent": 11.3389
+        },
+        "Direct LightGBM": {
+          "mae_kwh": 1.264677,
+          "rmse_kwh": 2.009907,
+          "wape_percent": 11.3725
+        },
+        "Residual LightGBM": {
+          "mae_kwh": 1.357992,
+          "rmse_kwh": 2.109541,
+          "wape_percent": 12.2117
+        },
+        "Weekly–residual mean": {
+          "mae_kwh": 1.261876,
+          "rmse_kwh": 1.820393,
+          "wape_percent": 11.3473
+        }
+      },
+      "holdout": {
+        "Previous day": {
+          "mae_kwh": 3.052656,
+          "rmse_kwh": 5.080873,
+          "wape_percent": 21.493
+        },
+        "Seasonal naive": {
+          "mae_kwh": 1.861469,
+          "rmse_kwh": 3.046012,
+          "wape_percent": 13.1061
+        },
+        "Seasonal median": {
+          "mae_kwh": 1.512435,
+          "rmse_kwh": 2.295804,
+          "wape_percent": 10.6487
+        },
+        "Weekly–median mean": {
+          "mae_kwh": 1.586299,
+          "rmse_kwh": 2.489085,
+          "wape_percent": 11.1687
+        },
+        "Direct LightGBM": {
+          "mae_kwh": 2.982361,
+          "rmse_kwh": 4.530983,
+          "wape_percent": 20.9981
+        },
+        "Residual LightGBM": {
+          "mae_kwh": 2.811857,
+          "rmse_kwh": 4.189711,
+          "wape_percent": 19.7976
+        },
+        "Weekly–residual mean": {
+          "mae_kwh": 1.950515,
+          "rmse_kwh": 2.927349,
+          "wape_percent": 13.7331
+        },
+        "Validation-selected per meter": {
+          "mae_kwh": 1.586299,
+          "rmse_kwh": 2.489085,
+          "wape_percent": 11.1687
+        }
+      },
+      "weekday_weekly_baseline_mae_kwh": 1.940518,
+      "weekend_weekly_baseline_mae_kwh": 1.663848
+    },
+    "Bear_education_Lewis": {
+      "selected_on_validation": "Weekly–median mean",
+      "validation": {
+        "Previous day": {
+          "mae_kwh": 3.630238,
+          "rmse_kwh": 7.160349,
+          "wape_percent": 17.9016
+        },
+        "Seasonal naive": {
+          "mae_kwh": 1.596855,
+          "rmse_kwh": 2.12602,
+          "wape_percent": 7.8745
+        },
+        "Seasonal median": {
+          "mae_kwh": 1.626848,
+          "rmse_kwh": 2.131898,
+          "wape_percent": 8.0224
+        },
+        "Weekly–median mean": {
+          "mae_kwh": 1.481791,
+          "rmse_kwh": 1.976857,
+          "wape_percent": 7.3071
+        },
+        "Direct LightGBM": {
+          "mae_kwh": 1.89835,
+          "rmse_kwh": 3.523795,
+          "wape_percent": 9.3612
+        },
+        "Residual LightGBM": {
+          "mae_kwh": 2.094541,
+          "rmse_kwh": 3.63426,
+          "wape_percent": 10.3287
+        },
+        "Weekly–residual mean": {
+          "mae_kwh": 1.702157,
+          "rmse_kwh": 2.42548,
+          "wape_percent": 8.3937
+        }
+      },
+      "holdout": {
+        "Previous day": {
+          "mae_kwh": 3.813916,
+          "rmse_kwh": 7.57163,
+          "wape_percent": 15.6792
+        },
+        "Seasonal naive": {
+          "mae_kwh": 2.130779,
+          "rmse_kwh": 3.303842,
+          "wape_percent": 8.7597
+        },
+        "Seasonal median": {
+          "mae_kwh": 1.631527,
+          "rmse_kwh": 2.402821,
+          "wape_percent": 6.7073
+        },
+        "Weekly–median mean": {
+          "mae_kwh": 1.799312,
+          "rmse_kwh": 2.698598,
+          "wape_percent": 7.3971
+        },
+        "Direct LightGBM": {
+          "mae_kwh": 1.729793,
+          "rmse_kwh": 2.681517,
+          "wape_percent": 7.1113
+        },
+        "Residual LightGBM": {
+          "mae_kwh": 1.84798,
+          "rmse_kwh": 2.843684,
+          "wape_percent": 7.5971
+        },
+        "Weekly–residual mean": {
+          "mae_kwh": 1.813278,
+          "rmse_kwh": 2.875044,
+          "wape_percent": 7.4545
+        },
+        "Validation-selected per meter": {
+          "mae_kwh": 1.799312,
+          "rmse_kwh": 2.698598,
+          "wape_percent": 7.3971
+        }
+      },
+      "weekday_weekly_baseline_mae_kwh": 2.154238,
+      "weekend_weekly_baseline_mae_kwh": 2.072131
+    },
+    "Bear_education_Darrell": {
+      "selected_on_validation": "Seasonal median",
+      "validation": {
+        "Previous day": {
+          "mae_kwh": 14.743651,
+          "rmse_kwh": 24.64733,
+          "wape_percent": 29.6223
+        },
+        "Seasonal naive": {
+          "mae_kwh": 3.577996,
+          "rmse_kwh": 7.137096,
+          "wape_percent": 7.1888
+        },
+        "Seasonal median": {
+          "mae_kwh": 2.754565,
+          "rmse_kwh": 5.462756,
+          "wape_percent": 5.5344
+        },
+        "Weekly–median mean": {
+          "mae_kwh": 3.01935,
+          "rmse_kwh": 5.792235,
+          "wape_percent": 6.0663
+        },
+        "Direct LightGBM": {
+          "mae_kwh": 4.406206,
+          "rmse_kwh": 8.084776,
+          "wape_percent": 8.8528
+        },
+        "Residual LightGBM": {
+          "mae_kwh": 4.514623,
+          "rmse_kwh": 7.67234,
+          "wape_percent": 9.0706
+        },
+        "Weekly–residual mean": {
+          "mae_kwh": 3.725035,
+          "rmse_kwh": 6.033391,
+          "wape_percent": 7.4842
+        }
+      },
+      "holdout": {
+        "Previous day": {
+          "mae_kwh": 9.521275,
+          "rmse_kwh": 17.176352,
+          "wape_percent": 26.2067
+        },
+        "Seasonal naive": {
+          "mae_kwh": 4.46253,
+          "rmse_kwh": 10.025874,
+          "wape_percent": 12.2828
+        },
+        "Seasonal median": {
+          "mae_kwh": 3.569256,
+          "rmse_kwh": 8.90535,
+          "wape_percent": 9.8242
+        },
+        "Weekly–median mean": {
+          "mae_kwh": 3.83564,
+          "rmse_kwh": 8.652835,
+          "wape_percent": 10.5574
+        },
+        "Direct LightGBM": {
+          "mae_kwh": 5.464067,
+          "rmse_kwh": 9.483158,
+          "wape_percent": 15.0395
+        },
+        "Residual LightGBM": {
+          "mae_kwh": 5.30827,
+          "rmse_kwh": 8.997062,
+          "wape_percent": 14.6107
+        },
+        "Weekly–residual mean": {
+          "mae_kwh": 4.469323,
+          "rmse_kwh": 8.119996,
+          "wape_percent": 12.3015
+        },
+        "Validation-selected per meter": {
+          "mae_kwh": 3.569256,
+          "rmse_kwh": 8.90535,
+          "wape_percent": 9.8242
+        }
+      },
+      "weekday_weekly_baseline_mae_kwh": 5.646888,
+      "weekend_weekly_baseline_mae_kwh": 1.501636
+    }
+  },
+  "reproduce": "./run_labshift.sh -m labshift.forecast_review --csv /path/to/Bear_clean_2016.csv --output evidence/forecast_review.json"
+}

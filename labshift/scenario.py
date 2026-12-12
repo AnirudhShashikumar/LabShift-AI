@@ -48,10 +48,10 @@ def when(hour: int, minute: int = 0) -> datetime:
 
 def fixture(active_w: int = 2400, variant: str = "standard") -> Snapshot:
     origin = when(13, 15)
-    coordinated = variant == "multi-room"
+    coordinated = variant != "standard"
     second = Group(id="lab-b-workstations", label="Teaching Lab B workstations", room_id="lab-b",
                    active_w=1600, standby_w=300, controllable=True)
-    return Snapshot(
+    snapshot = Snapshot(
         as_of=origin,
         start=when(14),
         end=when(15, 30),
@@ -93,6 +93,44 @@ def fixture(active_w: int = 2400, variant: str = "standard") -> Snapshot:
             Weather(issued_at=when(12), target_at=when(15), temperature_c=26.9, humidity_pct=53),
         ),
     )
+    return _demand_fixture(snapshot) if variant == "coordinated-demand" else snapshot
+
+
+def _demand_fixture(snapshot: Snapshot) -> Snapshot:
+    """Extend the two labs with shared electrical capacity and distinct readiness needs."""
+    # One shared supply permits staggered startup. Preparation deadlines differ
+    # across course equipment and reserved instrumentation time.
+    groups = (
+        *snapshot.groups,
+        Group(id="lab-a-displays", label="Teaching Lab A displays", room_id=ROOM_ID,
+              active_w=1000, standby_w=120, min_standby=2, min_active=2,
+              startup_wmin=4_500, controllable=True),
+        Group(id="lab-b-instruments", label="Teaching Lab B instrumentation", room_id="lab-b",
+              active_w=1600, standby_w=300, min_standby=2, min_active=2,
+              startup_wmin=10_500, controllable=True),
+    )
+    groups = tuple(group.model_copy(update={"startup_wmin": 9_000, "min_standby": 2})
+                   if group.id == GROUP_ID else group for group in groups)
+    extended_bookings = tuple(
+        Booking.model_validate({**booking.model_dump(), "id": "lab-b-1630",
+                                "start": when(16, 30), "end": when(17, 30)})
+        if booking.id == "lab-b-1530" else booking for booking in snapshot.bookings
+    )
+    return Snapshot.model_validate({
+        **snapshot.model_dump(), "end": when(16, 30), "groups": groups, "bookings": extended_bookings,
+        "comparison_groups": tuple(group.id for group in groups if group.controllable),
+        "meter_readings": (
+            *snapshot.meter_readings,
+            *(MeterReading(group_id=group.id, start=snapshot.as_of - timedelta(minutes=15 * interval),
+                           end=end, known_at=end, wh=group.active_w / 4)
+              for group in groups[-2:] for interval in range(4, 0, -1)
+              for end in (snapshot.as_of - timedelta(minutes=15 * (interval - 1)),)),
+        ),
+        "workloads": (
+            Workload(group_id="lab-b-instruments", start=when(15, 45), end=when(16),
+                     label="Reserved instrument warm-up"),
+        ),
+    })
 
 
 def apply_event(snapshot: Snapshot, event: Event) -> Snapshot:
@@ -118,7 +156,7 @@ def apply_event(snapshot: Snapshot, event: Event) -> Snapshot:
             for booking in snapshot.bookings
         ]
     views = {item.room_id: item for item in snapshot.occupancy}
-    operational_rooms = (ROOM_ID, "lab-b") if snapshot.variant == "multi-room" else (ROOM_ID,)
+    operational_rooms = (ROOM_ID, "lab-b") if snapshot.variant != "standard" else (ROOM_ID,)
     if event == Event.CANCEL:
         for room in operational_rooms:
             if room in views and views[room].state == "vacant":
@@ -141,15 +179,25 @@ def apply_event(snapshot: Snapshot, event: Event) -> Snapshot:
 
 
 def sources(snapshot: Snapshot) -> list[dict]:
-    occupancy = snapshot.occupancy[0] if snapshot.occupancy else None
-    age = (snapshot.as_of - occupancy.observed_at).total_seconds() / 60 if occupancy else None
-    occupancy_ok = bool(occupancy and occupancy.state != "unknown" and age <= snapshot.max_occupancy_age_minutes)
+    rooms = {group.room_id for group in snapshot.groups if group.id in snapshot.comparison_groups}
+    tracked = {item.room_id: item for item in snapshot.occupancy if item.room_id in rooms}
+    ages = {room: (snapshot.as_of - item.observed_at).total_seconds() / 60 for room, item in tracked.items()}
+    occupancy_ok = rooms <= tracked.keys() and all(
+        item.state != "unknown" and ages[room] <= snapshot.max_occupancy_age_minutes
+        for room, item in tracked.items()
+    )
+    details = [
+        f"{room.upper()}: {tracked[room].state}, {ages[room]:.0f} min old" if room in tracked
+        else f"{room.upper()}: observation missing"
+        for room in sorted(rooms)
+    ]
+    provenance = ", ".join(sorted({item.origin.replace("_", " ") for item in tracked.values()}))
     return [
         {"kind": "Timetable", "source": "Simulated academic calendar",
          "status": "current", "detail": f"Booking revision {max((b.revision for b in snapshot.bookings), default=0)}"},
-        {"kind": "Occupancy", "source": "Simulated aggregate observation",
+        {"kind": "Occupancy", "source": f"Aggregate observation · {provenance}" if provenance else "Unavailable",
          "status": "current" if occupancy_ok else "degraded",
-         "detail": f"{occupancy.state.capitalize()}, {age:.0f} min old" if occupancy else "Observation missing"},
+         "detail": " · ".join(details)},
         {"kind": "Equipment", "source": "Assumed state power and policy",
          "status": "current", "detail": f"{len(snapshot.groups)} groups, essential loads protected"},
         {"kind": "Electricity", "source": "Simulated interval meter",

@@ -94,6 +94,7 @@ def test_resource_approval_updates_energy_contextual_mobility_does_not(client):
     })
     assert booked["epoch"] == cancelled["epoch"] + 1
     assert booked["recommendation"]["status"] == "hold"
+    assert "revised booking" in booked["recommendation"]["reason"]
     assert any(b["id"] == request["id"] and b["status"] == "scheduled" for b in booked["bookings"])
     operation(client, booked, "booking_cancel", {"id": request["id"]}, status=422)
 
@@ -242,3 +243,78 @@ def test_controlled_host_requires_operator_key_for_writes(tmp_path, monkeypatch)
         response = client.post("/api/runs", json=payload, headers=authorized)
         assert response.status_code == 201
         assert client.get("/api/runs/current").json()["id"] == response.json()["id"]
+
+
+def test_coordinated_demand_is_published_with_shared_scope_and_proof(client):
+    run = scenario_event(client, new(client, "coordinated-demand"), "cancel")
+    result = run["optimization"]
+    assert result["baseline_kwh"] == 16.5
+    assert result["optimized_kwh"] == pytest.approx(9.365)
+    assert result["demand"]["forecast_used"]
+    assert result["demand"]["plan_peak_kw"] == max(result["demand"]["plan_kw"])
+    assert len(result["demand"]["plan_kw"]) == 10
+    assert result["energy_optimal"] and result["peak_optimal"]
+    assert run["validation"]["passed"]
+    assert [c["priority"] for c in result["candidates"]] == list(range(1, len(result["candidates"]) + 1))
+    assert result["impact"]["modeled_kg_co2e"] == round(7.135 * 0.70, 3)
+
+
+def test_rebooking_and_approval_race_leaves_no_active_advisory(tmp_path):
+    from threading import Barrier
+
+    from labshift.scenario import Event as ReplayEvent
+    from labshift.store import CommandError
+
+    store = Store(tmp_path / "approval-race.db")
+    store.initialize()
+    start = store.create()
+    cancelled = store.event(start["id"], ReplayEvent.CANCEL, "cancel", start["epoch"])
+    review = store.event(start["id"], ReplayEvent.CONFIRM_VACANCY, "vacancy", cancelled["epoch"])
+    barrier = Barrier(2)
+
+    def rebook():
+        barrier.wait(timeout=8)
+        return store.event(start["id"], ReplayEvent.REBOOK, "rebook", review["epoch"])
+
+    def review_advice():
+        barrier.wait(timeout=8)
+        try:
+            return store.decide(start["id"], "approve", review["recommendation"]["id"],
+                                "approval", review["epoch"])
+        except CommandError as error:
+            assert error.status == 409
+            return None
+
+    with ThreadPoolExecutor(2) as pool:
+        jobs = (pool.submit(rebook), pool.submit(review_advice))
+        for job in jobs:
+            job.result(timeout=12)
+    current = store.get(start["id"])
+    assert current["recommendation"]["status"] == "hold"
+    archived = {record["recommendation"]["id"]: record for record in store.history(start["id"])}
+    assert archived[review["recommendation"]["id"]]["recommendation"]["status"] == "invalidated"
+
+
+def test_failed_clip_preserves_evidence_and_retry_is_idempotent(tmp_path, monkeypatch):
+    monkeypatch.setenv("LABSHIFT_AUTHORIZED_OCCUPANCY_CLIP", str(tmp_path / "recording.avi"))
+    with TestClient(create_app(db_path=tmp_path / "clip-retry.db")) as client:
+        run = scenario_event(client, new(client), "cancel")
+        path = f"/api/runs/{run['id']}/vision"
+        command = {"room_id": "lab-a", "key": "clip-review", "expected_epoch": run["epoch"]}
+        with patch("labshift.vision_replay.analyze_clip", side_effect=RuntimeError("Decoder unavailable.")):
+            assert client.post(path, json=command).status_code == 503
+        assert client.get(f"/api/runs/{run['id']}").json()["change_id"] == run["change_id"]
+
+        def observed(*_args, started_at, **_kwargs):
+            return {"detector": "Test detector", "elapsed_ms": 1, "samples": [
+                {"state": "occupied", "observed_at": started_at, "mode": "clip_inference", "count": 1,
+                 "reason": "Person detected."},
+            ]}
+
+        with patch("labshift.vision_replay.analyze_clip", side_effect=observed) as decoder:
+            applied = client.post(path, json=command)
+            repeated = client.post(path, json=command)
+        assert applied.status_code == repeated.status_code == 200
+        assert applied.json()["recommendation"]["status"] == "hold"
+        assert repeated.json()["change_id"] == applied.json()["change_id"]
+        decoder.assert_called_once()

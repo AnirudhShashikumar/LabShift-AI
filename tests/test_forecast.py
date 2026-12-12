@@ -6,7 +6,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from labshift import forecast, forecast_bench
+from labshift import forecast, forecast_bench, forecast_review
+
+
+SEASONAL_MODELS = {"Previous day", "Seasonal median", "Seasonal naive", "Weekly–median mean"}
 
 
 def test_direct_horizon_excludes_issue_and_future_targets():
@@ -49,6 +52,15 @@ def test_forecast_trains_on_past_and_outputs_96_current_policy_intervals(tmp_pat
     assert result["points"][0]["time"] == "2026-12-11T13:30:00+05:30"
     assert datetime.fromisoformat(result["history"][-1]["time"]) + timedelta(minutes=15) <= issue
     assert datetime.fromisoformat(result["validation"]["end"]) < issue
+    reliability = result["reliability"]
+    assert result["validation"]["end"] <= reliability["calibration_start"]
+    assert datetime.fromisoformat(reliability["calibration_end"]) <= issue
+    assert reliability["calibration_samples"] == 6 * 96
+    assert 79 <= reliability["calibration_coverage_percent"] <= 100
+    assert result["selection"]["horizon_hours"] == 24
+    assert result["selection"]["scored_mae_kwh"] == min(
+        score["mae_kwh"] for score in result["validation"]["models"].values()
+    )
     for point in result["points"]:
         assert 0 <= point["lower_kwh"] <= point["kwh"] <= point["upper_kwh"]
     if forecast.load_lightgbm() is not None:
@@ -65,7 +77,7 @@ def test_runtime_fallback_uses_a_scored_seasonal_method(tmp_path, monkeypatch):
     monkeypatch.setenv("LABSHIFT_MODEL_DIR", str(tmp_path))
     monkeypatch.setattr(forecast, "load_lightgbm", lambda: None)
     result = forecast.forecast("2026-12-11T13:25:00+05:30")
-    assert result["model"] in {"Previous day", "Seasonal median", "Seasonal naive"}
+    assert result["model"] in SEASONAL_MODELS
     assert result["artifact_status"] == "Seasonal fallback"
     assert len(result["points"]) == 96
     assert "LightGBM" not in result["validation"]["models"]
@@ -74,7 +86,7 @@ def test_runtime_fallback_uses_a_scored_seasonal_method(tmp_path, monkeypatch):
 def test_weather_loss_selects_a_seasonal_forecast_with_disclosed_provenance(tmp_path, monkeypatch):
     monkeypatch.setenv("LABSHIFT_MODEL_DIR", str(tmp_path))
     result = forecast.forecast("2026-12-11T13:25:00+05:30", weather_available=False)
-    assert result["model"] in {"Previous day", "Seasonal median", "Seasonal naive"}
+    assert result["model"] in SEASONAL_MODELS
     assert result["source"] == "Simulated campus meter"
     assert result["weather_vintage"] is None
     assert "Weather observation unavailable" in result["fallback_reason"]
@@ -104,6 +116,25 @@ def test_benchmark_artifact_identifies_separate_observed_held_out_lane():
     assert set(evidence["by_meter"]) == set(forecast_bench.METERS)
     assert "Cleaned observed public" in evidence["source_type"]
     assert set(evidence["pooled"]["test"]) >= {"Seasonal naive", "LightGBM", "Ridge"}
+
+
+def test_forecast_review_uses_validation_selection_and_a_new_holdout():
+    path = Path(__file__).parents[1] / "evidence" / "forecast_review.json"
+    evidence = json.loads(path.read_text())
+    windows = evidence["windows"]
+    assert windows["train"]["end_exclusive"] < windows["validation"]["start"]
+    assert windows["validation"]["end_exclusive"] < windows["holdout"]["start"]
+    assert forecast_bench.WINDOWS["test"][1] < windows["holdout"]["start"]
+    assert evidence["holdout_samples_per_model"] == (
+        windows["holdout"]["origins_per_meter"] * len(forecast_bench.METERS) * forecast_bench.HORIZON
+    )
+    assert evidence["source_sha256"] == forecast_bench.SOURCE_SHA256
+    for meter in evidence["by_meter"].values():
+        named = meter["selected_on_validation"]
+        assert meter["validation"][named]["mae_kwh"] == min(
+            score["mae_kwh"] for score in meter["validation"].values()
+        )
+        assert meter["holdout"][forecast_review.SELECTED] == meter["holdout"][named]
 
 
 def test_rejects_unzoned_forecast_instead_of_assuming_local_time():

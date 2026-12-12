@@ -3,10 +3,12 @@
 from datetime import datetime, timedelta
 from uuid import uuid4
 
+from .demand import demand_result, forecast_background
 from .domain import Snapshot
 from .engine import solve
 from .forecast import forecast
-from .scenario import ROOM_ID, TARIFF_INR, sources
+from .impact import modeled_impact
+from .scenario import ROOM_ID, sources
 from .validator import validate
 
 
@@ -100,17 +102,20 @@ def reconcile_forecast(snapshot: Snapshot, forecast_result: dict, baseline: dict
 
 
 def evaluate(snapshot: Snapshot) -> dict:
-    optimization = solve(snapshot)
+    predictions = {
+        room_id: forecast(snapshot.as_of, room_id=room_id, weather_available=snapshot.weather_valid,
+                          weather_vintages=snapshot.weather)
+        for room_id in sorted({group.room_id for group in snapshot.groups})
+    }
+    coordinated = snapshot.variant == "coordinated-demand"
+    background = forecast_background(snapshot, predictions) if coordinated else None
+    optimization = solve(snapshot, background_w=background)
     plan = optimization.get("plan")
     validation = validate(snapshot, plan, epoch=snapshot.epoch) if plan is not None else {
         "passed": False, "checks": [], "reasons": ["No feasible, evidence-supported schedule to review."],
     }
-    predictions = {}
-    for room_id in sorted({group.room_id for group in snapshot.groups}):
-        room_forecast = forecast(snapshot.as_of, room_id=room_id,
-                                 weather_available=snapshot.weather_valid, weather_vintages=snapshot.weather)
+    for room_id, room_forecast in predictions.items():
         reconcile_forecast(snapshot, room_forecast, optimization["baseline"], room_id)
-        predictions[room_id] = room_forecast
     prediction = predictions.get(ROOM_ID) or next(iter(predictions.values()))
     for candidate in optimization["candidates"]:
         candidate_forecast = predictions[candidate["room_id"]]
@@ -124,12 +129,21 @@ def evaluate(snapshot: Snapshot) -> dict:
             candidate["forecast_room_kwh"] = round(sum(points), 5)
             candidate["forecast_origin"] = candidate_forecast["origin"]
             candidate["forecast_scope"] = "Forecasted room meter, not equipment-group savings."
-    optimization["modeled_inr"] = round(optimization["savings_kwh"] * TARIFF_INR, 2)
+            candidate["forecast_peak_kw"] = round(max(points) * 60 / snapshot.step_minutes, 3)
+    optimization["candidates"].sort(key=lambda item: (-item.get("forecast_peak_kw", -1),
+                                                       -item["potential_kwh"], item["start"]))
+    for position, candidate in enumerate(optimization["candidates"], start=1):
+        candidate["priority"] = position
     changes = standby_changes(snapshot, plan, optimization["baseline"])
     start = first_standby(snapshot, plan, optimization["baseline"])
-    replacement = next((booking for booking in snapshot.bookings
-                        if booking.id == "lab-a-1400" and booking.status == "scheduled"
-                        and booking.revision > 1), None)
+    rooms_in_scope = {group.room_id for group in snapshot.groups if group.id in snapshot.comparison_groups}
+    replacement = max(
+        (booking for booking in snapshot.bookings if booking.room_id in rooms_in_scope
+         and booking.status == "scheduled" and booking.end > max(snapshot.start, snapshot.as_of)
+         and booking.start - timedelta(minutes=booking.prep_minutes) < snapshot.end
+         and (booking.revision > 1 or booking.id.startswith("LAB-REQ-") or booking.known_at == snapshot.as_of)),
+        key=lambda booking: booking.known_at or snapshot.as_of, default=None,
+    )
     valid_candidate = bool(
         snapshot.meter_valid and validation["passed"] and optimization["savings_kwh"] > 0 and start
         and start >= snapshot.as_of
@@ -145,11 +159,13 @@ def evaluate(snapshot: Snapshot) -> dict:
         preparation = replacement.start - timedelta(minutes=replacement.prep_minutes)
         reason = (f"The revised booking requires class service at {replacement.start:%H:%M}. "
                   f"Preparation from {preparation:%H:%M} is protected.")
-    elif any(observation.state == "occupied" for observation in snapshot.occupancy):
+    elif any(observation.state == "occupied" and observation.room_id in rooms_in_scope
+             for observation in snapshot.occupancy):
         reason = "Observed occupancy protects the affected room and equipment."
-    elif not snapshot.occupancy or any(
+    elif not rooms_in_scope <= {observation.room_id for observation in snapshot.occupancy} or any(
+        observation.room_id in rooms_in_scope and (
         observation.state == "unknown" or
-        snapshot.as_of - observation.observed_at > timedelta(minutes=snapshot.max_occupancy_age_minutes)
+        snapshot.as_of - observation.observed_at > timedelta(minutes=snapshot.max_occupancy_age_minutes))
         for observation in snapshot.occupancy
     ):
         reason = "Vacancy evidence is missing, stale, or uncertain. Preserve the operating schedule."
@@ -161,7 +177,12 @@ def evaluate(snapshot: Snapshot) -> dict:
         reason = "Current bookings and service rules leave no eligible standby opportunity."
     if not valid_candidate and optimization["savings_kwh"] > 0:
         optimization.update(plan=None, optimized_kwh=optimization["baseline_kwh"],
-                            savings_kwh=0.0, reduction_percent=0.0, modeled_inr=0.0)
+                            savings_kwh=0.0, reduction_percent=0.0)
+    impact = modeled_impact(optimization["savings_kwh"])
+    optimization["modeled_inr"] = impact["modeled_inr"]
+    optimization["impact"] = impact
+    if coordinated:
+        optimization["demand"] = demand_result(snapshot, optimization["baseline"], optimization["plan"], background)
     end = None
     if valid_candidate:
         indices = [index for _, index in changes]
@@ -169,7 +190,8 @@ def evaluate(snapshot: Snapshot) -> dict:
     expires_at = expiry(snapshot, start, {group_id for group_id, _ in changes}) if valid_candidate else None
     payload = {
         **snapshot.model_dump(mode="json"),
-        "scenario": "Teaching Labs A and B" if snapshot.variant == "multi-room" else "Teaching Lab A",
+        "scenario": {"standard": "Teaching Lab A", "multi-room": "Teaching Labs A and B",
+                     "coordinated-demand": "Coordinated demand"}[snapshot.variant],
         "sources": sources(snapshot),
         "forecast": prediction,
         "forecast_by_room": predictions,

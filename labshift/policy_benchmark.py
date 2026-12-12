@@ -3,20 +3,21 @@
 from __future__ import annotations
 
 from itertools import groupby
+from time import perf_counter
 
 from .domain import Snapshot
 from .engine import WATT_MINUTES_PER_KWH, baseline_schedule, energy_wmin, slot_starts, solve
 from .validator import validate
 
 
-def compare_policies(snapshot: Snapshot, optimized: dict | None = None) -> list[dict]:
+def compare_policies(snapshot: Snapshot, optimized: dict | None = None, *, include_details=False) -> list[dict]:
     """Measure validated choices and expose heuristic ties or unsafe raw proposals."""
     baseline = baseline_schedule(snapshot)
     baseline_wmin = energy_wmin(snapshot, baseline)
     plan = optimized if optimized is not None else solve(snapshot)
     rows = []
 
-    def row(label, proposed, status, fallback=False):
+    def row(label, proposed, status, fallback=False, duration_ms=None):
         check = validate(snapshot, proposed)
         accepted = check["passed"]
         reasons = check["reasons"]
@@ -37,9 +38,12 @@ def compare_policies(snapshot: Snapshot, optimized: dict | None = None) -> list[
             "raw_proposal_rejected": bool(reasons),
             "reason": reasons[0] if reasons else "",
         })
+        if include_details:
+            rows[-1].update(schedule=proposed if accepted else None, duration_ms=duration_ms)
 
     def guarded_slots(candidate_source, label):
         """Build contiguous rule windows and validate their joint operating times."""
+        started = perf_counter()
         proposed = {group: list(modes) for group, modes in baseline.items()}
         starts = slot_starts(snapshot)
         for group in snapshot.groups:
@@ -60,7 +64,7 @@ def compare_policies(snapshot: Snapshot, optimized: dict | None = None) -> list[
                     trial[group.id][index] = "standby"
                 if validate(snapshot, trial)["passed"] and energy_wmin(snapshot, trial) < energy_wmin(snapshot, proposed):
                     proposed = trial
-        row(label, proposed, "Validated by shared service checks")
+        row(label, proposed, "Validated by shared service checks", duration_ms=(perf_counter() - started) * 1000)
 
     def cancelled_window(room_id, start):
         return any(
@@ -77,5 +81,5 @@ def compare_policies(snapshot: Snapshot, optimized: dict | None = None) -> list[
     row("Fixed current plan", baseline, "Current policy")
     guarded_slots(cancelled_window, "Guarded timetable rule")
     guarded_slots(vacant_signal, "Guarded occupancy rule")
-    row("CP-SAT", plan["plan"], plan["status"], fallback=True)
+    row("CP-SAT", plan["plan"], plan["status"], fallback=True, duration_ms=plan["duration_ms"])
     return rows

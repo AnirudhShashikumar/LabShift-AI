@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from math import ceil
 from time import perf_counter
 
 from ortools.sat.python import cp_model
@@ -191,8 +192,30 @@ def _group_variables(model, group, rule, step_minutes):
     return modes, primary, changes, starts
 
 
-def solve(snapshot: Snapshot, *, timeout_seconds: float = 5.0) -> dict:
-    """Minimize equipment consumption, breaking equal-energy ties by fewer changes."""
+def _make_solver(seconds):
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = seconds
+    solver.parameters.num_search_workers = 1
+    solver.parameters.random_seed = 26
+    return solver
+
+
+def _peak_variable(model, snapshot, all_modes, group_startups, background_w):
+    step = snapshot.step_minutes
+    maximum_equipment_w = sum(group.active_w + ceil(group.startup_wmin / step) for group in snapshot.groups)
+    peak = model.new_int_var(0, maximum_equipment_w + max(background_w), "max_interval_w")
+    for index, background in enumerate(background_w):
+        powers = [
+            group.standby_w + all_modes[group.id][index] * (group.active_w - group.standby_w)
+            + group_startups[group.id][index] * ceil(group.startup_wmin / step)
+            for group in snapshot.groups
+        ]
+        model.add(peak >= background + sum(powers))
+    return peak
+
+
+def solve(snapshot: Snapshot, *, timeout_seconds: float = 5.0, background_w: tuple[int, ...] | None = None) -> dict:
+    """Minimize modeled energy. Coordinate demand among equal-energy plans when requested."""
     started = perf_counter()
     starts = slot_starts(snapshot)
     baseline = baseline_schedule(snapshot)
@@ -200,7 +223,7 @@ def solve(snapshot: Snapshot, *, timeout_seconds: float = 5.0) -> dict:
     latest_bookings = _bookings_at_latest_revision(snapshot.bookings)
     model = cp_model.CpModel()
     all_modes, primary, changes = {}, [], []
-    candidates, constraints, startups = [], set(), []
+    candidates, constraints, startups = [], set(), {}
     for group in snapshot.groups:
         policy = _slot_policy(snapshot, group, starts, baseline[group.id], latest_bookings)
         candidates.extend(_candidates(snapshot, group, starts, policy, baseline[group.id], latest_bookings))
@@ -209,20 +232,38 @@ def solve(snapshot: Snapshot, *, timeout_seconds: float = 5.0) -> dict:
         all_modes[group.id] = modes
         primary.extend(energy)
         changes.extend(transitions)
-        startups.append(group_starts)
+        startups[group.id] = group_starts
     if snapshot.max_startups_per_slot is not None:
-        for simultaneous in zip(*startups, strict=True):
+        for simultaneous in zip(*startups.values(), strict=True):
             model.add(sum(simultaneous) <= snapshot.max_startups_per_slot)
         constraints.add(f"Shared circuit: at most {snapshot.max_startups_per_slot} equipment startup per slot")
     constraints.add("Honor minimum operating periods and the horizon boundary")
-    model.minimize((len(changes) + 1) * sum(primary) + sum(changes))
-
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = timeout_seconds
-    solver.parameters.num_search_workers = 1
-    solver.parameters.random_seed = 26
+    energy = sum(primary)
+    peak = None
+    if snapshot.variant == "coordinated-demand":
+        if background_w is not None and len(background_w) != len(starts):
+            raise ValueError("Demand estimates must cover every comparison interval.")
+        peak = _peak_variable(model, snapshot, all_modes, startups, background_w or (0,) * len(starts))
+        constraints.add("Among minimum-energy schedules, minimize the highest 15-minute demand")
+    model.minimize(energy if peak is not None else (len(changes) + 1) * energy + sum(changes))
+    solver = _make_solver(timeout_seconds)
     result = solver.solve(model)
     status = solver.status_name(result)
+    energy_optimal = result == cp_model.OPTIMAL
+    peak_optimal = None
+    if peak is not None and energy_optimal:
+        peak_optimal = False
+        status = "FEASIBLE"
+        remaining = timeout_seconds - (perf_counter() - started)
+        if remaining > 0:
+            model.add(energy == solver.value(energy))
+            model.minimize((len(changes) + 1) * peak + sum(changes))
+            secondary = _make_solver(remaining)
+            secondary_status = secondary.solve(model)
+            if secondary_status in (cp_model.FEASIBLE, cp_model.OPTIMAL):
+                solver, result = secondary, secondary_status
+                status = solver.status_name(result)
+                peak_optimal = result == cp_model.OPTIMAL
     plan, optimized_wmin = None, baseline_wmin
     if result in (cp_model.FEASIBLE, cp_model.OPTIMAL):
         plan = {
@@ -251,4 +292,6 @@ def solve(snapshot: Snapshot, *, timeout_seconds: float = 5.0) -> dict:
         "duration_ms": round((perf_counter() - started) * 1_000, 3),
         "candidates": candidates,
         "constraints": sorted(constraints),
+        "energy_optimal": energy_optimal,
+        "peak_optimal": peak_optimal,
     }

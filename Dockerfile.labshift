@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 LABSHIFT_DB_PATH=/data/state.sqlite3 LABSHIFT_MODEL_DIR=/data/models
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
@@ -6,7 +6,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && install -d -o labshift -g labshift /data
 WORKDIR /app
 COPY requirements-labshift.txt ./
-RUN pip install --no-cache-dir --requirement requirements-labshift.txt
+RUN python -m pip install --no-cache-dir --only-binary=:all: --requirement requirements-labshift.txt \
+    && python -m pip check \
+    && python -c 'import lightgbm; from ortools.sat.python import cp_model'
 COPY labshift ./labshift
 COPY evidence ./evidence
 RUN chown -R labshift:labshift /data

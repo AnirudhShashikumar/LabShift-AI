@@ -1,0 +1,11 @@
+{
+  "status": "executed",
+  "executed_at": "2026-12-12T15:10:19.751739+00:00",
+  "scope": "Full local pytest suite, including real OpenCV inference on a generated clip.",
+  "platform": "Darwin arm64",
+  "total": 74,
+  "passed": 74,
+  "failed": 0,
+  "skipped": 0,
+  "duration_seconds": 2.276
+}

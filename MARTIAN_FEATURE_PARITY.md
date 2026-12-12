@@ -1,5 +1,7 @@
 # MARTIAN feature parity and attribution
 
+**Mission 06 verification** · Timetable, lab review, library, sports, parking, monitoring and audit remain available in the nine-view console. The release exercises a cancelled class, operator approval, replacement allocation and Hold. Mission 06 added forecast selection, interval demand coordination, test evidence and decision explanations in LabShift. A successful clip request can now be retried idempotently. [Release report](MISSION_06_RELEASE_REPORT.md)
+
 **Source** · MARTIAN at `e31431d`. BlackSwan confirmed organizer approval for the selected Code Red ’26 reuse scope. The original checkout was consulted in place and its pre-existing local edits were preserved. LabShift runs as a separate application. Reused workflows and newly developed energy intelligence are identified below.
 
 | Original feature and source | LabShift location | Integration method and actual behavior | Verification | Status |

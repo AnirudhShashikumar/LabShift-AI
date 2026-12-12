@@ -20,6 +20,7 @@ SITE_ZONE = ZoneInfo("Asia/Kolkata")
 STEP_MINUTES = 15
 HORIZON = 96
 SIMULATION_VERSION = "campus-15min-v1"
+MODEL_VERSION = "day-ahead-v2"
 SOURCE = "Simulated campus meter and issued weather"
 ARTIFACT_LOCK = Lock()
 REFERENCE_ACTIVE_KW = 2.4
@@ -176,24 +177,35 @@ def _artifact_dir():
     return Path(configured) if configured else Path(tempfile.gettempdir()) / "labshift-models"
 
 
+def _seasonal_options(baselines):
+    weekly_mean = (baselines["Seasonal naive"] + baselines["Seasonal median"]) / 2
+    return {**baselines, "Weekly–median mean": weekly_mean}
+
+
 @lru_cache(maxsize=8)
 def _trained_for(day, room_id, artifact_dir):
     cutoff = pd.Timestamp(day, tz=SITE_ZONE)
     start = cutoff - pd.Timedelta(days=84)
     grid = pd.date_range(start, cutoff, freq="15min", inclusive="left")
     values, ambient = simulated_meter(grid, room_id)
-    validation_start = len(grid) - 14 * HORIZON
-    # All training targets end before a full 24-hour separation period.
+    # Selection and calibration use non-overlapping noon issues, closer to
+    # the afternoon teaching-lab replay than the external midnight study.
+    validation_start = len(grid) - 21 * HORIZON + HORIZON // 2
+    calibration_start = validation_start + 14 * HORIZON
     train_origins = np.arange(4 * 7 * HORIZON, validation_start - 2 * HORIZON + 1, HORIZON)
-    validation_origins = np.arange(validation_start, len(grid) - HORIZON + 1, HORIZON)
-    x_val, val_target, baseline = temporal_features(
+    validation_origins = np.arange(validation_start, calibration_start, HORIZON)
+    calibration_origins = np.arange(calibration_start, len(grid) - HORIZON + 1, HORIZON)
+    x_val, val_target, val_baseline = temporal_features(
         values, grid, validation_origins, HORIZON, periods_per_day=HORIZON, ambient=ambient
     )
-    actual = values[val_target]
-    val_predictions = dict(baseline)
+    x_calibration, calibration_target, calibration_baseline = temporal_features(
+        values, grid, calibration_origins, HORIZON, periods_per_day=HORIZON, ambient=ambient
+    )
+    val_predictions = _seasonal_options(val_baseline)
+    calibration_predictions = _seasonal_options(calibration_baseline)
     lgb = load_lightgbm()
     model = None
-    artifact_id = sha256(f"{SIMULATION_VERSION}:{day}:{room_id}".encode()).hexdigest()[:20]
+    artifact_id = sha256(f"{SIMULATION_VERSION}:{MODEL_VERSION}:{day}:{room_id}".encode()).hexdigest()[:20]
     cache_file = Path(artifact_dir) / f"{artifact_id}.txt"
     persistence = "Seasonal fallback"
     if lgb is not None:
@@ -207,6 +219,7 @@ def _trained_for(day, room_id, artifact_dir):
                     and metadata.get("model_sha256") == sha256(model_bytes).hexdigest()
                     and metadata.get("lightgbm_version") == lgb.__version__
                     and metadata.get("simulation") == SIMULATION_VERSION
+                    and metadata.get("model_version") == MODEL_VERSION
                 ):
                     model = lgb.Booster(model_str=model_bytes.decode())
             if model is not None:
@@ -225,6 +238,7 @@ def _trained_for(day, room_id, artifact_dir):
                 _atomic_write(cache_file, model_bytes)
                 metadata = {
                     "simulation": SIMULATION_VERSION,
+                    "model_version": MODEL_VERSION,
                     "room": room_id,
                     "training_first_issue": grid[train_origins[0]].isoformat(),
                     "training_last_target": grid[train_target[-1]].isoformat(),
@@ -239,22 +253,29 @@ def _trained_for(day, room_id, artifact_dir):
             except OSError:
                 pass
         val_predictions["LightGBM"] = model.predict(x_val, num_threads=1).clip(min=0)
+        calibration_predictions["LightGBM"] = model.predict(x_calibration, num_threads=1).clip(min=0)
 
-    comparison = {name: error_metrics(actual, prediction) for name, prediction in val_predictions.items()}
+    comparison = {name: error_metrics(values[val_target], pred) for name, pred in val_predictions.items()}
     serving = min(comparison, key=lambda model_name: comparison[model_name]["mae_kwh"])
-    bounds = {
-        name: tuple(float(q) for q in np.quantile(actual - pred, [0.10, 0.90]))
-        for name, pred in val_predictions.items()
-    }
+    calibration = {}
+    for name, prediction in calibration_predictions.items():
+        residual = values[calibration_target] - prediction
+        p10, p90 = np.quantile(residual, [0.10, 0.90])
+        lower, upper = min(0.0, float(p10)), max(0.0, float(p90))
+        coverage = np.mean((residual >= lower) & (residual <= upper))
+        calibration[name] = {"lower": lower, "upper": upper, "coverage": round(float(coverage) * 100, 1)}
     validation = {
         "type": "Chronological validation on simulated meter",
         "start": grid[validation_origins[0]].isoformat(),
-        "end": cutoff.isoformat(),
+        "end": grid[calibration_start].isoformat(),
         "origins": len(validation_origins),
-        "samples": len(actual),
+        "samples": len(val_target),
         "models": comparison,
     }
-    return model, serving, artifact_id, persistence, bounds, validation
+    calibration_window = {"start": grid[calibration_start].isoformat(),
+                          "end": (grid[calibration_target[-1]] + pd.Timedelta(minutes=STEP_MINUTES)).isoformat(),
+                          "samples": len(calibration_target), "methods": calibration}
+    return model, serving, artifact_id, persistence, calibration_window, validation
 
 
 def forecast(as_of, *, room_id="lab-a", weather_available=True, weather_vintages=()):
@@ -268,7 +289,7 @@ def forecast(as_of, *, room_id="lab-a", weather_available=True, weather_vintages
     delay = int(cutoff != target_start)
     day = issue.date().isoformat()
     with ARTIFACT_LOCK:
-        model, serving, artifact_id, persistence, bounds, validation = _trained_for(
+        model, serving, artifact_id, persistence, calibration, validation = _trained_for(
             day, room_id, str(_artifact_dir())
         )
     fallback_reason = None
@@ -308,8 +329,8 @@ def forecast(as_of, *, room_id="lab-a", weather_available=True, weather_vintages
             x[index, -2] = supplied_weather[when]
             weather_overrides += 1
     learned = model.predict(x, num_threads=1).clip(min=0) if model is not None and weather_available else None
-    estimate = learned if serving == "LightGBM" else baseline[serving]
-    p10, p90 = bounds[serving]
+    estimate = learned if serving == "LightGBM" else _seasonal_options(baseline)[serving]
+    uncertainty = calibration["methods"][serving]
     reference_kw = (
         np.where(_open_lab(calendar[targets]), REFERENCE_ACTIVE_KW, REFERENCE_STANDBY_KW)
         + REFERENCE_ESSENTIAL_KW
@@ -322,12 +343,12 @@ def forecast(as_of, *, room_id="lab-a", weather_available=True, weather_vintages
             "baseline_kwh": round(float(baseline["Seasonal naive"][idx]), 5),
             "lightgbm_kwh": round(float(learned[idx]), 5) if learned is not None else None,
             "reference_equipment_kwh": round(float(reference_kw[idx]) * STEP_MINUTES / 60, 6),
-            "lower_kwh": round(max(0.0, float(quantity) + min(0.0, p10)), 5),
-            "upper_kwh": round(float(quantity) + max(0.0, p90), 5),
+            "lower_kwh": round(max(0.0, float(quantity) + uncertainty["lower"]), 5),
+            "upper_kwh": round(float(quantity) + uncertainty["upper"], 5),
         })
     return {
         "model": serving,
-        "source": SOURCE if weather_available else "Simulated campus meter",
+        "source": SOURCE if serving == "LightGBM" else "Simulated campus meter",
         "origin": issue.isoformat(),
         "step_minutes": STEP_MINUTES,
         "points": points,
@@ -338,7 +359,20 @@ def forecast(as_of, *, room_id="lab-a", weather_available=True, weather_vintages
         "artifact_id": artifact_id,
         "artifact_status": persistence,
         "fallback_reason": fallback_reason,
-        "interval_method": "Chronological validation residual quantiles, widened to include the point",
+        "interval_method": "Later simulated calibration residual quantiles, widened to include the point",
+        "selection": {
+            "rule": "Lowest MAE among eligible candidates on this room’s simulated validation window.",
+            "rationale": fallback_reason or "LightGBM had the lowest MAE on this room’s simulated validation window.",
+            "scored_mae_kwh": validation["models"][serving]["mae_kwh"],
+            "horizon_hours": HORIZON * STEP_MINUTES // 60,
+        },
+        "reliability": {
+            "method": "Central residual quantiles from a later simulated calibration period. Coverage describes that period.",
+            "calibration_start": calibration["start"],
+            "calibration_end": calibration["end"],
+            "calibration_samples": calibration["samples"],
+            "calibration_coverage_percent": uncertainty["coverage"],
+        },
         "baseline_model": "Seasonal naive",
         "validation": validation,
         "weather_vintage": {
@@ -346,5 +380,6 @@ def forecast(as_of, *, room_id="lab-a", weather_available=True, weather_vintages
             "observed_through": cutoff.isoformat(),
             "method": "Simulated diurnal temperature curve corrected from last known anomaly",
             "supplied_values_used": weather_overrides,
+            "used_in_selected_model": serving == "LightGBM",
         } if weather_available else None,
     }

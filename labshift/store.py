@@ -260,8 +260,21 @@ class Store:
         self._return_receipt(receipt)
         return self.publish(run_id, update) if update is not None else self.get(run_id)
 
+    def _operation_digest(self, action, data, expected_epoch):
+        return self._digest({"action": action, "data": data, "expected_epoch": expected_epoch})
+
+    def operation_receipt(self, run_id, action, data, key, expected_epoch):
+        """Check a completed operation before repeating optional inference."""
+        digest = self._operation_digest(action, data, expected_epoch)
+        with closing(self.connection()) as db:
+            receipt = self._receipt(db, run_id, key, digest)
+        if receipt is not None:
+            self._return_receipt(receipt)
+            return self.get(run_id)
+        return None
+
     def operations(self, run_id, action, data, key, expected_epoch, *, clip=None):
-        digest = self._digest({"action": action, "data": data, "expected_epoch": expected_epoch})
+        digest = self._operation_digest(action, data, expected_epoch)
         update = None
         with closing(self.connection()) as db, db:
             db.execute("BEGIN IMMEDIATE")
